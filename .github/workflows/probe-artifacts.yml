@@ -1,0 +1,70 @@
+name: probe-artifacts
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/probe-artifacts.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Create 6 GiB in 6 parts
+        run: |
+          mkdir -p parts
+          for i in 1 2 3 4 5 6; do
+            head -c 1073741824 /dev/urandom > "parts/part$i.bin" &
+          done
+          wait
+          sha256sum parts/*.bin > parts/SHA256SUMS
+          df -h /
+
+      - name: Upload part 1
+        uses: actions/upload-artifact@v7
+        with: { name: probe-part-1, path: parts/part1.bin, compression-level: 0, retention-days: 1 }
+      - name: Upload part 2
+        uses: actions/upload-artifact@v7
+        with: { name: probe-part-2, path: parts/part2.bin, compression-level: 0, retention-days: 1 }
+      - name: Upload part 3
+        uses: actions/upload-artifact@v7
+        with: { name: probe-part-3, path: parts/part3.bin, compression-level: 0, retention-days: 1 }
+      - name: Upload part 4
+        uses: actions/upload-artifact@v7
+        with: { name: probe-part-4, path: parts/part4.bin, compression-level: 0, retention-days: 1 }
+      - name: Upload part 5
+        uses: actions/upload-artifact@v7
+        with: { name: probe-part-5, path: parts/part5.bin, compression-level: 0, retention-days: 1 }
+      - name: Upload part 6
+        uses: actions/upload-artifact@v7
+        with: { name: probe-part-6, path: parts/part6.bin, compression-level: 0, retention-days: 1 }
+
+      - name: Report usage
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "/repos/${{ github.repository }}/actions/artifacts?per_page=100" \
+            --jq '[.artifacts[] | select(.expired==false) | .size_in_bytes] | add | "total_active_artifact_bytes=\(.)"'
+
+  download:
+    needs: upload
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Download all
+        uses: actions/download-artifact@v8
+        with:
+          pattern: probe-part-*
+          merge-multiple: true
+          path: dl
+      - name: Verify + speed
+        run: |
+          cd dl
+          ls -l
+          time sha256sum -c SHA256SUMS >/dev/null || true
+          du -sh .
