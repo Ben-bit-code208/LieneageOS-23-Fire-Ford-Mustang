@@ -11,13 +11,13 @@
 # --long=27 because the tar stream is many similar small files, and the
 # decompressor is told so explicitly with --long=31.
 #
-# The workflow uploads parts aa..ah as 8 separate artifacts, so the part count
-# is capped at 8 here: a silently truncated checkpoint would corrupt the next
+# The workflow uploads parts aa..al as 12 separate artifacts, so the part
+# count is capped at 12 here: a silently truncated checkpoint would corrupt the next
 # chunk, a loud failure only costs one chunk.
 source "$(dirname "$0")/lib.sh"
 
 PART_SIZE="1900M"
-MAX_PARTS=8
+MAX_PARTS=12
 ACTION="${1:?usage: state.sh save|restore}"
 
 state_paths() {

@@ -195,6 +195,50 @@ jobs:
           compression-level: 0
           if-no-files-found: ignore
 
+      - name: Upload state part 09
+        if: steps.rom.outputs.built != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: out-$DEVICE-part-09
+          path: /home/runner/state/state.tar.zst.part-ai
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+          if-no-files-found: ignore
+
+      - name: Upload state part 10
+        if: steps.rom.outputs.built != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: out-$DEVICE-part-10
+          path: /home/runner/state/state.tar.zst.part-aj
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+          if-no-files-found: ignore
+
+      - name: Upload state part 11
+        if: steps.rom.outputs.built != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: out-$DEVICE-part-11
+          path: /home/runner/state/state.tar.zst.part-ak
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+          if-no-files-found: ignore
+
+      - name: Upload state part 12
+        if: steps.rom.outputs.built != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: out-$DEVICE-part-12
+          path: /home/runner/state/state.tar.zst.part-al
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+          if-no-files-found: ignore
+
       - name: Fail the job if the build failed
         if: steps.build.outputs.outcome == 'failed'
         run: |
