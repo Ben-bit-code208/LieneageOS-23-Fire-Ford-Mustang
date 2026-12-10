@@ -1,0 +1,219 @@
+name: chunk
+
+# Reusable single-chunk build. One invocation = one GitHub job (hard 6 h limit).
+# If the build is not finished when the wall-clock budget runs out, the out/
+# tree is snapshotted into numbered artifacts and the next chunk restores it and
+# continues exactly where this one stopped.
+#
+# Exit behaviour:
+#   success + built=true   -> ROM uploaded as rom-<device>, chain stops
+#   success + built=false  -> checkpoint uploaded, next chunk continues
+#   failure                -> checkpoint still uploaded, job fails, chain stops
+#                             (the checkpoint is kept for inspection)
+
+on:
+  workflow_call:
+    inputs:
+      device:
+        type: string
+        required: true
+      chunk:
+        type: number
+        required: true
+      chunk_minutes:
+        type: number
+        default: 260
+    outputs:
+      built:
+        description: "true when a flashable ROM zip was produced"
+        value: ${{ jobs.chunk.outputs.built }}
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  chunk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    outputs:
+      built: ${{ steps.rom.outputs.built }}
+    env:
+      DEVICE: ${{ inputs.device }}
+      ROOT: /home/runner/android
+      STATE_DIR: /home/runner/state
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      GITHUB_RUN_ID: ${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Show target
+        run: |
+          jq . "targets/$DEVICE.json"
+          echo "chunk ${{ inputs.chunk }}, budget ${{ inputs.chunk_minutes }} min"
+
+      - name: Verify pinned sources resolve
+        run: bash scripts/verify-targets.sh
+
+      - name: Reclaim runner disk
+        run: bash scripts/prune-runner.sh
+
+      - name: Sync LineageOS source
+        run: bash scripts/sync-source.sh
+
+      - name: Ensure lunch product resolves
+        run: bash scripts/ensure-product.sh
+
+      - name: Normalise source mtimes
+        run: bash scripts/normalize-mtimes.sh
+
+      - name: Look for a checkpoint of this run
+        id: ckpt
+        run: bash scripts/artifact-exists.sh "out-$DEVICE-part-"
+
+      - name: Download checkpoint
+        if: steps.ckpt.outputs.exists == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          pattern: out-$DEVICE-part-*
+          path: /home/runner/state
+          merge-multiple: true
+
+      - name: Restore checkpoint
+        if: steps.ckpt.outputs.exists == 'true'
+        run: bash scripts/state.sh restore
+
+      - name: Generate vendor tree from dump
+        run: bash scripts/prepare-vendor.sh
+
+      - name: Build
+        id: build
+        run: bash scripts/build-in-container.sh "${{ inputs.chunk_minutes }}"
+
+      - name: Collect flashable outputs
+        id: rom
+        run: bash scripts/collect-rom.sh
+
+      - name: Upload ROM
+        if: steps.rom.outputs.built == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: rom-$DEVICE
+          path: release/
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Snapshot build state
+        if: steps.rom.outputs.built != 'true'
+        run: bash scripts/state.sh save
+
+      # One artifact per part. Artifact names are fixed so that a later chunk
+      # can overwrite them (overwrite: true) instead of accumulating storage.
+      - name: Upload state part 01
+        if: steps.rom.outputs.built != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: out-$DEVICE-part-01
+          path: /home/runner/state/state.tar.zst.part-aa
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+          if-no-files-found: ignore
+
+      - name: Upload state part 02
+        if: steps.rom.outputs.built != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: out-$DEVICE-part-02
+          path: /home/runner/state/state.tar.zst.part-ab
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+          if-no-files-found: ignore
+
+      - name: Upload state part 03
+        if: steps.rom.outputs.built != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: out-$DEVICE-part-03
+          path: /home/runner/state/state.tar.zst.part-ac
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+          if-no-files-found: ignore
+
+      - name: Upload state part 04
+        if: steps.rom.outputs.built != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: out-$DEVICE-part-04
+          path: /home/runner/state/state.tar.zst.part-ad
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+          if-no-files-found: ignore
+
+      - name: Upload state part 05
+        if: steps.rom.outputs.built != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: out-$DEVICE-part-05
+          path: /home/runner/state/state.tar.zst.part-ae
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+          if-no-files-found: ignore
+
+      - name: Upload state part 06
+        if: steps.rom.outputs.built != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: out-$DEVICE-part-06
+          path: /home/runner/state/state.tar.zst.part-af
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+          if-no-files-found: ignore
+
+      - name: Upload state part 07
+        if: steps.rom.outputs.built != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: out-$DEVICE-part-07
+          path: /home/runner/state/state.tar.zst.part-ag
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+          if-no-files-found: ignore
+
+      - name: Upload state part 08
+        if: steps.rom.outputs.built != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: out-$DEVICE-part-08
+          path: /home/runner/state/state.tar.zst.part-ah
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+          if-no-files-found: ignore
+
+      - name: Fail the job if the build failed
+        if: steps.build.outputs.outcome == 'failed'
+        run: |
+          echo "::error::build failed in chunk ${{ inputs.chunk }}; state was snapshotted for inspection"
+          exit 1
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## $DEVICE - chunk ${{ inputs.chunk }}"
+            echo ""
+            echo "| item | value |"
+            echo "|---|---|"
+            echo "| build outcome | \`${{ steps.build.outputs.outcome }}\` |"
+            echo "| ROM collected | \`${{ steps.rom.outputs.built }}\` |"
+            echo "| checkpoint restored | \`${{ steps.ckpt.outputs.exists }}\` |"
+            df -h / | tail -1
+          } >> "$GITHUB_STEP_SUMMARY"

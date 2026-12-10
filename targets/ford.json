@@ -1,0 +1,22 @@
+{
+  "device": "ford",
+  "name": "Amazon Fire 7 (5th gen, 2015)",
+  "soc": "MediaTek MT8127",
+  "kernel": "3.10",
+  "arch": "arm",
+  "abi": "armeabi-v7a",
+  "lineage_branch": "cm-14.1",
+  "android": "7.1.2",
+  "lunch": "lineage_ford-userdebug",
+  "product_out": "ford",
+  "container": ".ci/Dockerfile.ford",
+  "container_tag": "lineage-build:ford",
+  "jobs": 4,
+  "chunk_minutes": 260,
+  "shallow": false,
+  "prune_repo": false,
+  "allow_missing_dependencies": false,
+  "vendor_from_dump": null,
+  "state_extra": [],
+  "release_notes": "LineageOS 14.1 (Android 7.1.2) for the 2015 Fire 7. This is the newest LineageOS branch for which a complete public device/kernel/vendor stack exists for the 32-bit MT8127."
+}

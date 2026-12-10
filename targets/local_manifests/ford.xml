@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Pinned device stack for Amazon Fire 7 2015 (ford) / LineageOS 14.1.
+
+  Every revision is an immutable commit SHA that was resolved with the GitHub
+  API and re-checked by scripts/verify-targets.sh before each build.
+  Repositories live at https://github.com/<name>.
+-->
+<manifest>
+  <remote name="fire7" fetch="https://github.com" />
+
+  <project path="device/amazon/ford"
+           name="cm14-mt8127/device_amazon_ford"
+           remote="fire7"
+           revision="191e6b47a0bb2371fbe063df3a69c0926f1f28ed" />
+
+  <project path="device/amazon/mt8127-common"
+           name="cm14-mt8127/device_amazon_mt8127-common"
+           remote="fire7"
+           revision="dbc1218b1ebd189d07123c2ac19676c25db9ab8d" />
+
+  <project path="kernel/amazon/mt8127-common"
+           name="cm14-mt8127/kernel_amazon_mt8127-common"
+           remote="fire7"
+           revision="4045305775d6bbbfaf45fd4f33109937a1eb4057" />
+
+  <project path="vendor/amazon/ford"
+           name="cm14-mt8127/vendor_amazon_ford"
+           remote="fire7"
+           revision="80afcfc1dd7a68e503762e7e9d21dc6a9cc106c6" />
+
+  <project path="vendor/amazon/mt8127-common"
+           name="cm14-mt8127/vendor_amazon_mt8127-common"
+           remote="fire7"
+           revision="b0fb3e39a564f3d51a395103184fa9cbccfa7675" />
+</manifest>

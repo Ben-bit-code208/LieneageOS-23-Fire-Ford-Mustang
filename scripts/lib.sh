@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Shared helpers for the Fire 7 build pipeline.
+# Every script is executed from the repository checkout ($GITHUB_WORKSPACE).
+
+set -euo pipefail
+
+# Absolute path of the Android source tree. It is constant across chunks and
+# identical inside and outside the build container, which is what makes
+# restoring out/ from a previous chunk safe (Soong/Ninja embed absolute paths).
+export ROOT="${ROOT:-/home/runner/android}"
+export STATE_DIR="${STATE_DIR:-/home/runner/state}"
+export WORKSPACE="${WORKSPACE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+export DEVICE="${DEVICE:?DEVICE must be set}"
+
+TARGET_JSON="$WORKSPACE/targets/$DEVICE.json"
+
+log()   { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
+warn()  { printf '\n\033[1;33m!!  %s\033[0m\n' "$*" >&2; }
+die()   { printf '\n\033[1;31mxx  %s\033[0m\n' "$*" >&2; exit 1; }
+group() { printf '::group::%s\n' "$*"; }
+endgroup() { printf '::endgroup::\n'; }
+
+tgt() { jq -r "$1" "$TARGET_JSON"; }
+
+disk_report() {
+    log "disk: $(df -h "$ROOT" 2>/dev/null | awk 'NR==2{print $2" total, "$3" used, "$4" free"}')"
+    df -h / | sed -n '1,3p'
+}

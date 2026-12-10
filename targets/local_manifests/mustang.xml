@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Pinned device stack for Amazon Fire 7 2019 (mustang) / LineageOS 18.1.
+
+  vendor/amazon/mustang is NOT a git repository: it is generated at build time
+  from the public FireOS 7 dump (testandroidtests/amazon_mustang_dump) by
+  scripts/prepare-vendor.sh, because both published vendor trees together only
+  contain ~31% of the blobs that device/amazon/mustang/proprietary-files.txt
+  requires.
+
+  vendor/amazon/mt8163 supplies the MediaTek HAL modules referenced by
+  device.mk (lights, power, memtrack, thermal, sensors, audio.r_submix).
+-->
+<manifest>
+  <remote name="fire7" fetch="https://github.com" />
+
+  <project path="device/amazon/mustang"
+           name="GuestyMC/android_device_amazon_mustang"
+           remote="fire7"
+           revision="5d7c567267a8cb6fd53c7ff752c4042c3c3364e7" />
+
+  <project path="kernel/amazon/mustang"
+           name="GuestyMC/android_kernel_amazon_mustang"
+           remote="fire7"
+           revision="588ffa0eb7044c53e5c7d2834a3e788a257470d5" />
+
+  <project path="vendor/amazon/mt8163"
+           name="mt8163/android_vendor_amazon_mt8163"
+           remote="fire7"
+           revision="f73011017a54068b28ecfb1fd00177c398a4edc6" />
+
+  <project path="tools/extract-utils"
+           name="LineageOS/android_tools_extract-utils"
+           remote="fire7"
+           revision="18705c3129dbbf266131408faa4522aafa1ecab7" />
+</manifest>

@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Collect the flashable outputs after a build and write SHA256SUMS.
+# Reports built=true/false through GITHUB_OUTPUT; never fails just because the
+# build has not reached the packaging stage yet.
+source "$(dirname "$0")/lib.sh"
+
+PRODUCT_OUT=$(tgt .product_out)
+OUT="$ROOT/out/target/product/$PRODUCT_OUT"
+DEST="$WORKSPACE/release"
+mkdir -p "$DEST"
+
+shopt -s nullglob
+zips=("$OUT"/lineage-*.zip)
+if [[ ${#zips[@]} -eq 0 ]]; then
+    log "no ROM zip in $OUT yet (build still in progress)"
+    ls -la "$OUT" 2>/dev/null | sed -n '1,20p' || true
+    echo "built=false" >> "${GITHUB_OUTPUT:-/dev/null}"
+    exit 0
+fi
+
+ZIP="${zips[0]}"
+log "found ROM: $ZIP ($(du -h "$ZIP" | cut -f1))"
+
+# `unzip -l | grep -q` would abort under pipefail (grep -q closes the pipe), so
+# the listing is written to a file and inspected afterwards.
+LIST=$(mktemp)
+unzip -l "$ZIP" > "$LIST"
+sed -n '1,5p' "$LIST"
+
+# A flashable LineageOS zip always carries an updater script and a system
+# payload (system.new.dat[.br], system.img, or payload.bin on A/B devices).
+grep -qE 'META-INF/com/google/android/updater-script' "$LIST" \
+    || die "zip has no updater-script"
+grep -qE '(system\.(new\.dat|img)|payload\.bin)' "$LIST" \
+    || die "zip has no system payload"
+rm -f "$LIST"
+
+cp -v "$ZIP" "$DEST/"
+for img in boot.img recovery.img vendor.img dtbo.img vbmeta.img; do
+    [[ -f "$OUT/$img" ]] && cp -v "$OUT/$img" "$DEST/"
+done
+cp "$WORKSPACE/docs/INSTALL-$DEVICE.md" "$DEST/INSTALL-$DEVICE.md" 2>/dev/null \
+    || warn "no docs/INSTALL-$DEVICE.md to attach"
+
+( cd "$DEST" && sha256sum ./* > SHA256SUMS )
+cat "$DEST/SHA256SUMS"
+
+echo "built=true" >> "${GITHUB_OUTPUT:-/dev/null}"
+echo "zip=$(basename "$ZIP")" >> "${GITHUB_OUTPUT:-/dev/null}"

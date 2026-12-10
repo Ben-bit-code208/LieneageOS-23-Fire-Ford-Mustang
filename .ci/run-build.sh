@@ -1,0 +1,41 @@
+#!/bin/bash
+# Runs INSIDE the build container. Invoked under `timeout -s INT` by
+# scripts/build-in-container.sh, so a SIGINT here means "wrap up": Ninja stops
+# after the current edge, gcc/clang delete their half-written outputs, and the
+# tree stays consistent for the checkpoint.
+set -o pipefail
+
+cd /home/runner/android || exit 1
+export LC_ALL=C
+export USE_CCACHE=0
+
+echo "== container =="
+# shellcheck disable=SC1091
+. /etc/os-release && echo "$PRETTY_NAME"
+echo "javac:  $(javac -version 2>&1)"
+echo "python: $(python --version 2>&1)"
+echo "make:   $(make --version | head -1)"
+echo "gcc:    $(gcc --version | head -1)"
+echo "target: $LUNCH   jobs: $JOBS   budget: ${BUDGET_SEC}s"
+nproc
+free -g | head -2
+
+# shellcheck disable=SC1091
+source build/envsetup.sh || exit 1
+lunch "$LUNCH" || exit 1
+
+# cm-14.1 compiles with Jack. It needs a fixed heap and a writable HOME
+# (/root inside the container), and starting it explicitly turns a slow
+# "server failed to start" into a clear early message.
+if [ -x prebuilts/sdk/tools/jack-admin ]; then
+    export JACK_SERVER_VM_ARGUMENTS="-Dfile.encoding=UTF-8 -XX:+TieredCompilation -Xmx4g"
+    export ANDROID_JACK_VM_ARGS="$JACK_SERVER_VM_ARGUMENTS"
+    echo "== starting jack server =="
+    prebuilts/sdk/tools/jack-admin start-server 2>&1 | tail -5 || echo "jack-admin start-server returned non-zero"
+fi
+
+echo "== mka bacon =="
+mka bacon -j"$JOBS"
+rc=$?
+echo "mka exit code: $rc"
+exit "$rc"

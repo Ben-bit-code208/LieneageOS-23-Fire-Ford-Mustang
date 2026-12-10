@@ -1,0 +1,27 @@
+# Build environment for Amazon Fire 7 2019 (mustang) / LineageOS 18.1.
+#
+# AOSP 11 brings its own JDK (prebuilts/jdk) and needs Python 3, but still
+# relies on host flex/bison/gperf/ncurses and GNU make < 4.3. Ubuntu 20.04
+# matches the LineageOS 18.1 build documentation and the package set was
+# verified to be installable on the runner in run 48612355928.
+FROM ubuntu:20.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV LC_ALL=C
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+        git gnupg gperf imagemagick m4 libelf-dev liblz4-tool libncurses5 \
+        libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop \
+        pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev \
+        python3 unzip file wget ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN for p in lib32ncurses-dev lib32readline-dev lib32z1-dev \
+             libwxgtk3.0-gtk3-dev; do \
+        apt-get update -qq \
+        && apt-get install -y --no-install-recommends "$p" \
+        || echo "optional package unavailable: $p"; \
+    done; rm -rf /var/lib/apt/lists/*
+
+RUN python3 --version && make --version | head -1

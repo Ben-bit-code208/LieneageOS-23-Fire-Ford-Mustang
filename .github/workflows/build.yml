@@ -1,0 +1,158 @@
+name: build
+
+# Chained-chunk LineageOS build, entirely on free standard GitHub-hosted
+# runners. Each chunk is one job of at most ~4.3 h of compiling plus ~1 h of
+# syncing/uploading; the out/ tree is carried between chunks as workflow
+# artifacts. See docs/BUILD-PLAN.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: "Target device"
+        type: choice
+        options: [ford, mustang]
+        default: ford
+      chunk_minutes:
+        description: "Compile budget per job in minutes (max 290)"
+        type: number
+        default: 260
+      publish_release:
+        description: "Create a GitHub release with the ROM"
+        type: boolean
+        default: true
+
+concurrency:
+  group: build-${{ inputs.device || 'ford' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DEVICE: ${{ inputs.device || 'ford' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Verify pinned sources resolve
+        run: bash scripts/verify-targets.sh
+
+      - name: Summarise target
+        run: |
+          jq . "targets/$DEVICE.json"
+          {
+            echo "### Preflight OK: $(jq -r .name "targets/$DEVICE.json")"
+            echo ""
+            echo '```json'
+            jq . "targets/$DEVICE.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # 4 chunks x 260 min of compile time = 17.3 h, which covers a cold
+  # LineageOS 18.1 build on 4 vCPUs. A chunk whose predecessor failed is not
+  # started (implicit success() on `needs`), which is the kill criterion.
+  chunk-1:
+    needs: preflight
+    uses: ./.github/workflows/_chunk.yml
+    with:
+      device: ${{ inputs.device || 'ford' }}
+      chunk: 1
+      chunk_minutes: ${{ inputs.chunk_minutes || 260 }}
+
+  chunk-2:
+    needs: chunk-1
+    if: needs.chunk-1.outputs.built != 'true'
+    uses: ./.github/workflows/_chunk.yml
+    with:
+      device: ${{ inputs.device || 'ford' }}
+      chunk: 2
+      chunk_minutes: ${{ inputs.chunk_minutes || 260 }}
+
+  chunk-3:
+    needs: chunk-2
+    if: needs.chunk-2.outputs.built != 'true'
+    uses: ./.github/workflows/_chunk.yml
+    with:
+      device: ${{ inputs.device || 'ford' }}
+      chunk: 3
+      chunk_minutes: ${{ inputs.chunk_minutes || 260 }}
+
+  chunk-4:
+    needs: chunk-3
+    if: needs.chunk-3.outputs.built != 'true'
+    uses: ./.github/workflows/_chunk.yml
+    with:
+      device: ${{ inputs.device || 'ford' }}
+      chunk: 4
+      chunk_minutes: ${{ inputs.chunk_minutes || 260 }}
+
+  publish:
+    needs: [chunk-1, chunk-2, chunk-3, chunk-4]
+    if: always() && (needs.chunk-1.outputs.built == 'true' || needs.chunk-2.outputs.built == 'true' || needs.chunk-3.outputs.built == 'true' || needs.chunk-4.outputs.built == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DEVICE: ${{ inputs.device || 'ford' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download ROM
+        uses: actions/download-artifact@v8
+        with:
+          name: rom-$DEVICE
+          path: release
+
+      - name: Verify checksums
+        run: |
+          cd release
+          ls -l
+          sha256sum -c SHA256SUMS
+
+      - name: Publish release
+        if: ${{ inputs.publish_release || github.event_name != 'workflow_dispatch' }}
+        run: |
+          TAG="${DEVICE}-$(date +%Y%m%d)-${GITHUB_RUN_NUMBER}"
+          NOTES=$(jq -r .release_notes "targets/$DEVICE.json")
+          gh release create "$TAG" release/* \
+            --title "$(jq -r .name "targets/$DEVICE.json") - $TAG" \
+            --notes "$NOTES"$'\n\n'"Built on $(date -u +%Y-%m-%dT%H:%M:%SZ) from $(jq -r .lineage_branch "targets/$DEVICE.json") with [workflow run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})."
+          echo "### Release published: $TAG" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Summary
+        run: |
+          {
+            echo "## $(jq -r .name "targets/$DEVICE.json")"
+            echo ""
+            echo '```'
+            cat release/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  cleanup:
+    needs: [chunk-1, chunk-2, chunk-3, chunk-4]
+    # Only drop the checkpoints once a ROM exists: after a failure they are the
+    # only artefact for debugging and expire by themselves after 1 day.
+    if: always() && (needs.chunk-1.outputs.built == 'true' || needs.chunk-2.outputs.built == 'true' || needs.chunk-3.outputs.built == 'true' || needs.chunk-4.outputs.built == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      DEVICE: ${{ inputs.device || 'ford' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Delete build checkpoints
+        run: |
+          # Checkpoints are build state, not a file host: they exist only for
+          # the duration of the run that needs them.
+          gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq ".artifacts[] | select(.expired == false) | select(.name | startswith(\"out-$DEVICE-part-\")) | \"\(.id) \(.name)\"" \
+          | while read -r id name; do
+              gh api -X DELETE "/repos/$GITHUB_REPOSITORY/actions/artifacts/$id" >/dev/null \
+                && echo "deleted $name ($id)"
+            done

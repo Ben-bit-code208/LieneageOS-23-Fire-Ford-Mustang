@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Build (or continue building) inside the pinned container image.
+#
+# The container sees exactly the same absolute paths as the host
+# (-v $ROOT:$ROOT) so the restored out/ tree stays valid: Soong and Ninja bake
+# absolute paths into build.ninja, .ninja_log and the depfiles.
+#
+# The build runs under `timeout -s INT`, i.e. it is interrupted, not killed, so
+# Ninja stops after the current edge and leaves a consistent tree to snapshot.
+# A build failure is reported through GITHUB_OUTPUT instead of aborting this
+# script, because the caller still has to snapshot the state.
+source "$(dirname "$0")/lib.sh"
+
+BUDGET_MIN="${1:-$(tgt .chunk_minutes)}"
+BUDGET_SEC=$(( BUDGET_MIN * 60 ))
+TAG=$(tgt .container_tag)
+JOBS=$(tgt .jobs)
+LUNCH=$(tgt .lunch)
+DOCKERFILE="$WORKSPACE/$(tgt .container)"
+
+log "building container image $TAG from ${DOCKERFILE#"$WORKSPACE"/}"
+docker build -q -t "$TAG" -f "$DOCKERFILE" "$WORKSPACE/.ci" >/dev/null \
+    || die "container image build failed"
+
+size=$(docker image inspect "$TAG" --format '{{.Size}}')
+log "image size: $((size / 1024 / 1024)) MiB"
+
+log "starting build: lunch=$LUNCH jobs=$JOBS budget=${BUDGET_MIN}min"
+set +e
+docker run --rm \
+    -v "$ROOT:$ROOT" \
+    -v "$WORKSPACE:$WORKSPACE" \
+    -w "$ROOT" \
+    --user 0:0 \
+    -e "LUNCH=$LUNCH" \
+    -e "JOBS=$JOBS" \
+    -e "ALLOW_MISSING=$(tgt .allow_missing_dependencies)" \
+    -e "BUDGET_SEC=$BUDGET_SEC" \
+    "$TAG" \
+    /bin/bash -c 'timeout -k 120 -s INT "$BUDGET_SEC" /bin/bash "$WORKSPACE"/.ci/run-build.sh'
+rc=$?
+set -e
+
+# Whatever happened, give the checked-out tree back to the runner user so the
+# snapshot step can read it as root without changing ownership semantics.
+sudo chown -R "$(id -u):$(id -g)" "$ROOT/out" 2>/dev/null || true
+
+case "$rc" in
+0)
+    log "build finished cleanly"
+    outcome=complete
+    ;;
+124|130|137)
+    log "time budget reached (rc=$rc): snapshotting and continuing in the next chunk"
+    outcome=timeout
+    ;;
+*)
+    warn "build failed with exit code $rc"
+    outcome=failed
+    ;;
+esac
+
+echo "outcome=$outcome" >> "${GITHUB_OUTPUT:-/dev/null}"
+echo "rc=$rc" >> "${GITHUB_OUTPUT:-/dev/null}"
