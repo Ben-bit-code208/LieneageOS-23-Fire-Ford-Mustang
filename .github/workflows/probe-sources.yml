@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        branch: [lineage-18.1, lineage-14.1]
+        branch: [lineage-18.1, cm-14.1]
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -39,7 +39,7 @@ jobs:
         run: |
           cd /home/runner/android
           df -h /
-          time repo sync -c --depth=1 --no-clone-bundle -j4 --force-sync --no-tags
+          time repo sync -c -j4 --force-sync --no-tags
           df -h /
 
       - name: Measure
