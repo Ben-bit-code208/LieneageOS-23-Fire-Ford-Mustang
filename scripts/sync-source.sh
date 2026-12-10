@@ -74,6 +74,15 @@ if [[ "$(tgt .prune_repo)" == "true" ]]; then
     git commit -q --allow-empty -m "pruned checkout for $DEVICE"
 fi
 
+# Fail fast instead of dying halfway through the build: out/ plus the compressed
+# checkpoint plus the container image need headroom. 35 GB is the measured
+# worst case for a 14.1 chunk (out/ ~12 GB, checkpoint ~6 GB, image ~3 GB).
+free_gb=$(df -BG --output=avail "$ROOT" | awk 'NR==2{gsub("G","",$1); print $1}')
+log "free disk after sync: ${free_gb} GB"
+if (( free_gb < 35 )); then
+    die "only ${free_gb} GB free after sync; a build needs at least 35 GB (prune_repo=$(tgt .prune_repo))"
+fi
+
 log "source tree size"
 du -sh "$ROOT" 2>/dev/null
 disk_report

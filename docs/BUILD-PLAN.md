@@ -72,6 +72,13 @@ runner (run [48610247960](https://github.com/Ben-bit-code208/LieneageOS-23-Fire-
 | `cm-14.1` | 30 GB | 9.1 GB | 21 GB | 525,540 | 4m11s |
 | `lineage-18.1` | 78 GB | 20 GB | 59 GB | 842,309 | 7m57s |
 
+Both branches are synced with `repo init --depth=1`. The first real ford run
+(48620048485) used a full-history sync and was still cloning after 10 minutes,
+so it was cancelled: the measured 30 GB figure only holds for `--depth=1`, while
+a full clone of every AOSP 7.1 project plus LineageOS 14.1 history does not fit
+the 145 GB volume. Depth 1 still gives every project one commit, which is all
+the build scripts read (`git log -1`, `git describe` fall back to the commit).
+
 Those numbers are for the **upstream** manifest only. The device projects are
 deliberately *not* added to it, because they are pinned to commit SHAs and
 `repo` cannot shallow-fetch a SHA: it fetches the full history of the fork.
@@ -262,6 +269,7 @@ chain stops, the checkpoint is kept for inspection and nothing is published.
 |---|---|---|
 | run 48616835216 failed in 62 s, `chunk-1` never started ("Unexpected value '260' / evaluate reusable workflow inputs") | a `number` input was passed as `${{ inputs.chunk_minutes \|\| 260 }}` from the dispatch form | the input was removed; the budget is read from `targets/<device>.json` |
 | run 48617397617 sat in "Sync LineageOS source" for 10+ min after the checkout already covered 500k files, and had to be cancelled | the pinned projects were added as a `repo` local manifest; `repo` cannot shallow-fetch a SHA, so it started downloading the 669 GB/169 GB fork histories | the local manifests were replaced by `shallow_projects` + `git fetch --depth 1 <sha>` (`scripts/fetch-projects.sh`) |
+| run 48620048485 was still cloning after 10 min (measured depth-1 sync: 4m11s) | `ford` was configured with `shallow: false`, which downloads full AOSP 7.1 histories | both targets now use `repo init --depth=1`, and `sync-source.sh` refuses to continue below 35 GB free instead of failing mid-build |
 
 ---
 

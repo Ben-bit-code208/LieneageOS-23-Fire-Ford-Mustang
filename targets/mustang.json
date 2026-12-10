@@ -45,5 +45,6 @@
   "state_extra": [
     "vendor/amazon"
   ],
-  "release_notes": "LineageOS 18.1 (Android 11) for the 2019 Fire 7. Vendor blobs are generated at build time from the public FireOS 7 device dump, because the published vendor repositories together only contain ~31% of the blobs the device tree requires."
+  "release_notes": "LineageOS 18.1 (Android 11) for the 2019 Fire 7. Vendor blobs are generated at build time from the public FireOS 7 device dump, because the published vendor repositories together only contain ~31% of the blobs the device tree requires.",
+  "shallow": true
 }
