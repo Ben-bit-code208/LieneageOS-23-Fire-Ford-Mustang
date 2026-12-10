@@ -141,8 +141,9 @@ jobs:
       - name: Delete build checkpoints
         run: |
           # Checkpoints are build state, not a file host: they exist only for
-          # the duration of the run that needs them.
-          gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+          # the duration of the run that needs them. The query is run-scoped so
+          # this run cannot delete the kept-for-inspection state of another run.
+          gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
             --jq ".artifacts[] | select(.expired == false) | select(.name | startswith(\"out-$DEVICE-part-\")) | \"\(.id) \(.name)\"" \
           | while read -r id name; do
               gh api -X DELETE "/repos/$GITHUB_REPOSITORY/actions/artifacts/$id" >/dev/null \

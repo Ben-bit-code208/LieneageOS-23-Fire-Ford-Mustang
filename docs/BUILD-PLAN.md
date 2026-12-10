@@ -214,11 +214,22 @@ Blob coverage — this is the important finding:
 * `kazunari03/android_vendor_amazon_mustang` (208 files) plus
   `mt8163/android_vendor_amazon_mt8163` (317 files) together satisfy only
   **130 of 419**. Building against them cannot work.
-* The public FireOS 7 dump contains **419 of 420** required paths
-  (only `vendor/etc/audio-algorithms/coefs_FilterBank_160.cfg`,
-  `vendor/bin/wlan_assistant`, `vendor/etc/init/wlan_assistant.rc` and
-  `vendor/lib/libsuspend.so` are absent there; `libsuspend.so` exists under
-  `system/system/lib/`).
+* The dump was actually run through the device tree's own `extract-files.sh`
+  (same pinned revisions, patchelf 0.18): it produced **416 files** plus
+  `Android.mk`, `Android.bp`, `BoardConfigVendor.mk` and a 56 KB
+  `mustang-vendor.mk`. Of the **420 spec entries** (419 required, one marked
+  removed) exactly **4 are absent from the dump**:
+
+  | Missing path | Effect |
+  |---|---|
+  | `vendor/bin/wlan_assistant` | MediaTek WiFi power-save helper; `wpa_supplicant` still provides WiFi, this only removes the OEM helper |
+  | `vendor/etc/init/wlan_assistant.rc` | init script for the same helper |
+  | `vendor/etc/audio-algorithms/coefs_FilterBank_160.cfg` | one of 11 audio coefficient presets; the other 10 are present |
+  | `vendor/lib/libsuspend.so` | the dump only has `system/system/lib/libsuspend.so`; AOSP 11 builds `libsuspend` from source |
+
+  None of the four is a build-time dependency: the extractor simply omits
+  them, so nothing references a missing file. Their runtime effect is a
+  documented risk (`docs/INSTALL-mustang.md`), not a build blocker.
 
 Therefore `scripts/prepare-vendor.sh` runs the device tree's own
 `extract-files.sh` against the dump and generates `vendor/amazon/mustang` at
