@@ -1,0 +1,82 @@
+name: probe-runner
+
+# Disposable hardware/network probe. Not part of the build pipeline.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/probe-runner.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: System inventory
+        run: |
+          set -x
+          uname -a
+          nproc
+          free -h
+          swapon --show || true
+          df -h
+          df -i
+          lsblk -o NAME,SIZE,TYPE,MOUNTPOINT,FSTYPE
+          mount | grep -E ' / | /mnt| /home' || true
+          echo "--- runner env"
+          env | sort | grep -E 'RUNNER|GITHUB_' | sed 's/TOKEN=.*/TOKEN=<redacted>/'
+
+      - name: Disk space per mountpoint (writable)
+        run: |
+          for d in / /mnt /home/runner /tmp; do
+            echo "== $d"
+            df -h "$d" 2>/dev/null || true
+            sudo du -xsh "$d" 2>/dev/null | tail -1 || true
+          done
+
+      - name: Write throughput / root
+        run: |
+          dd if=/dev/zero of="$HOME/testfile" bs=1M count=1024 conv=fdatasync 2>&1 | tail -1
+          rm -f "$HOME/testfile"
+
+      - name: Write throughput /mnt
+        run: |
+          sudo mkdir -p /mnt/probe && sudo chown "$USER" /mnt/probe
+          dd if=/dev/zero of=/mnt/probe/testfile bs=1M count=2048 conv=fdatasync 2>&1 | tail -1
+          rm -f /mnt/probe/testfile
+
+      - name: Download throughput (LineageOS mirror)
+        run: |
+          set -x
+          # 1 GiB-ish official build artifact from the LineageOS mirror
+          URL="https://mirrorbits.lineageos.org/full/akita/20261210/lineage-24.0-20261210-nightly-akita-signed.zip"
+          curl -sSIL --max-time 30 "$URL" | head -20 || true
+          time curl -sSL --max-time 300 -o /dev/null -w 'speed=%{speed_download} bytes/s size=%{size_download}\n' "$URL" || true
+
+      - name: Download throughput (GitHub release asset)
+        run: |
+          set -x
+          URL="https://github.com/LineageOS/lineage_wiki/archive/refs/heads/main.tar.gz"
+          time curl -sSL -o /dev/null -w 'speed=%{speed_download} bytes/s size=%{size_download}\n' "$URL"
+
+      - name: Artifact round-trip payload
+        run: |
+          mkdir -p payload
+          # 512 MiB of compressible-but-not-trivial data
+          head -c 536870912 /dev/urandom > payload/blob.bin
+          sha256sum payload/blob.bin | tee payload.sha256
+          du -sh payload
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: probe-payload
+          path: payload/
+          compression-level: 0
+          retention-days: 1
+
+      - name: Timing marker
+        run: date -u +"upload finished at %FT%TZ"
