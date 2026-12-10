@@ -1,0 +1,41 @@
+name: probe-legacy-toolchain
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/probe-legacy.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Host docker + free space
+        run: |
+          docker version --format '{{.Server.Version}}' || true
+          sudo -n true && echo "passwordless sudo: yes"
+          df -h /
+
+      - name: Test ubuntu:20.04 apt + java8 + python2
+        run: |
+          docker run --rm ubuntu:20.04 bash -c '
+            set -x
+            apt-get update -qq && echo APT_OK
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openjdk-8-jdk python2 python-is-python2 >/dev/null 2>&1 && echo INSTALL_OK
+            java -version 2>&1 | head -2
+            javac -version
+            python2 --version
+          ' 2>&1 | tail -20
+
+      - name: Test ubuntu:18.04 apt
+        run: |
+          docker run --rm ubuntu:18.04 bash -c 'apt-get update -qq && echo BIONIC_APT_OK' 2>&1 | tail -5
+
+      - name: Measure reclaimable space
+        run: |
+          df -h /
+          sudo du -sh /usr/local/lib/android /opt/hostedtoolcache /usr/share/dotnet /usr/local/.ghcup /opt/microsoft /usr/local/share/chromium /usr/lib/jvm /usr/local/aws-sam-cli /usr/local/aws-cli 2>/dev/null | sort -h

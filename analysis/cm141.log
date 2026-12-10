@@ -1,0 +1,132 @@
+﻿2026-12-10T17:56:42.9758801Z Current runner version: '2.338.2'
+2026-12-10T17:56:42.9777823Z ##[group]Runner Image Provisioner
+2026-12-10T17:56:42.9778508Z Hosted Compute Agent
+2026-12-10T17:56:42.9778926Z Version: 20261111.635
+2026-12-10T17:56:42.9779482Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-10T17:56:42.9780016Z Build Date: 2026-11-11T01:49:01Z
+2026-12-10T17:56:42.9780495Z Worker ID: {08f09561-7120-46e7-9a93-cb3aa8acde25}
+2026-12-10T17:56:42.9781383Z Region: us-east-1
+2026-12-10T17:56:42.9781802Z Cloud: AWS
+2026-12-10T17:56:42.9782167Z ##[endgroup]
+2026-12-10T17:56:42.9783303Z ##[group]Operating System
+2026-12-10T17:56:42.9783742Z Ubuntu
+2026-12-10T17:56:42.9784158Z 24.04.5
+2026-12-10T17:56:42.9784545Z LTS
+2026-12-10T17:56:42.9784952Z ##[endgroup]
+2026-12-10T17:56:42.9785337Z ##[group]Runner Image
+2026-12-10T17:56:42.9785766Z Image: ubuntu-24.04
+2026-12-10T17:56:42.9786171Z Version: 20261129.29.1
+2026-12-10T17:56:42.9787108Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-10T17:56:42.9788200Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-10T17:56:42.9788879Z ##[endgroup]
+2026-12-10T17:56:42.9789741Z ##[group]GITHUB_TOKEN Permissions
+2026-12-10T17:56:42.9791864Z Contents: read
+2026-12-10T17:56:42.9792388Z Metadata: read
+2026-12-10T17:56:42.9792788Z ##[endgroup]
+2026-12-10T17:56:42.9794624Z Secret source: Actions
+2026-12-10T17:56:42.9795321Z Cache mode: write
+2026-12-10T17:56:42.9795868Z Prepare workflow directory
+2026-12-10T17:56:43.0021776Z Prepare all required actions
+2026-12-10T17:56:43.0205423Z Complete job name: footprint (cm-14.1)
+2026-12-10T17:56:43.0833197Z ##[group]Run mkdir -p ~/bin
+2026-12-10T17:56:43.0833776Z [36;1mmkdir -p ~/bin[0m
+2026-12-10T17:56:43.0834443Z [36;1mcurl -s https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo[0m
+2026-12-10T17:56:43.0835203Z [36;1mchmod +x ~/bin/repo[0m
+2026-12-10T17:56:43.0835686Z [36;1mecho "$HOME/bin" >> "$GITHUB_PATH"[0m
+2026-12-10T17:56:43.0836269Z [36;1mgit config --global user.email "ci@example.invalid"[0m
+2026-12-10T17:56:43.0836837Z [36;1mgit config --global user.name "CI"[0m
+2026-12-10T17:56:43.0837341Z [36;1mgit config --global color.ui false[0m
+2026-12-10T17:56:44.9277572Z shell: /usr/bin/bash -e {0}
+2026-12-10T17:56:44.9278233Z ##[endgroup]
+2026-12-10T17:56:45.4369695Z ##[group]Run mkdir -p /home/runner/android
+2026-12-10T17:56:45.4370194Z [36;1mmkdir -p /home/runner/android[0m
+2026-12-10T17:56:45.4370758Z [36;1mcd /home/runner/android[0m
+2026-12-10T17:56:45.4371435Z [36;1mtime repo init -u https://github.com/LineageOS/android.git -b cm-14.1 --depth=1 --no-clone-bundle --no-repo-verify[0m
+2026-12-10T17:56:45.4402220Z shell: /usr/bin/bash -e {0}
+2026-12-10T17:56:45.4402664Z ##[endgroup]
+2026-12-10T17:56:47.1385761Z repo: warning: verification of repo code has been disabled;
+2026-12-10T17:56:47.1386327Z repo will not be able to verify the integrity of itself.
+2026-12-10T17:56:47.1386559Z 
+2026-12-10T17:56:47.4997792Z 
+2026-12-10T17:56:47.4998880Z ... A new version of repo (2.74) is available.
+2026-12-10T17:56:47.4999507Z ... You should upgrade soon:
+2026-12-10T17:56:47.4999972Z     cp /home/runner/android/.repo/repo/repo /home/runner/bin/repo
+2026-12-10T17:56:47.5000320Z 
+2026-12-10T17:56:47.7152618Z 
+2026-12-10T17:56:47.7153924Z repo has been initialized in /home/runner/android
+2026-12-10T17:56:47.7385920Z 
+2026-12-10T17:56:47.7386784Z real	0m2.293s
+2026-12-10T17:56:47.7387236Z user	0m1.200s
+2026-12-10T17:56:47.7387534Z sys	0m0.142s
+2026-12-10T17:56:47.7419346Z ##[group]Run cd /home/runner/android
+2026-12-10T17:56:47.7419731Z [36;1mcd /home/runner/android[0m
+2026-12-10T17:56:47.7420100Z [36;1mdf -h /[0m
+2026-12-10T17:56:47.7420364Z [36;1mtime repo sync -c -j4 --force-sync --no-tags[0m
+2026-12-10T17:56:47.7421201Z [36;1mdf -h /[0m
+2026-12-10T17:56:47.7448918Z shell: /usr/bin/bash -e {0}
+2026-12-10T17:56:47.7449243Z ##[endgroup]
+2026-12-10T17:56:47.7504425Z Filesystem            Size  Used Avail Use% Mounted on
+2026-12-10T17:56:47.7505403Z /dev/mapper/cow-root  145G   57G   88G  40% /
+2026-12-10T17:56:47.8659671Z 
+2026-12-10T17:56:47.8660781Z ... A new version of repo (2.74) is available.
+2026-12-10T17:56:47.8661618Z ... You should upgrade soon:
+2026-12-10T17:56:47.8662158Z     cp /home/runner/android/.repo/repo/repo /home/runner/bin/repo
+2026-12-10T17:56:47.8662576Z 
+2026-12-10T18:00:59.0227989Z 
+2026-12-10T18:00:59.0233995Z hardware/qcom/audio/default: Shared project LineageOS/android_hardware_qcom_audio found, disabling pruning.
+2026-12-10T18:00:59.0234501Z 
+2026-12-10T18:00:59.0234794Z hardware/qcom/bt: Shared project LineageOS/android_hardware_qcom_bt found, disabling pruning.
+2026-12-10T18:00:59.0235079Z 
+2026-12-10T18:00:59.0235349Z hardware/qcom/display: Shared project LineageOS/android_hardware_qcom_display found, disabling pruning.
+2026-12-10T18:00:59.0235653Z 
+2026-12-10T18:00:59.0235889Z hardware/qcom/media: Shared project LineageOS/android_hardware_qcom_media found, disabling pruning.
+2026-12-10T18:00:59.0236259Z 
+2026-12-10T18:00:59.0236474Z hardware/qcom/wlan: Shared project LineageOS/android_hardware_qcom_wlan found, disabling pruning.
+2026-12-10T18:00:59.0236782Z 
+2026-12-10T18:00:59.0236993Z hardware/ril: Shared project LineageOS/android_hardware_ril found, disabling pruning.
+2026-12-10T18:00:59.0237413Z Finalizing sync state...
+2026-12-10T18:00:59.0237671Z repo sync has finished successfully.
+2026-12-10T18:00:59.0469738Z 
+2026-12-10T18:00:59.0470101Z real	4m11.296s
+2026-12-10T18:00:59.0470710Z user	4m33.643s
+2026-12-10T18:00:59.0471022Z sys	0m58.491s
+2026-12-10T18:00:59.0498417Z Filesystem            Size  Used Avail Use% Mounted on
+2026-12-10T18:00:59.0498937Z /dev/mapper/cow-root  145G   87G   59G  60% /
+2026-12-10T18:00:59.0548150Z ##[group]Run cd /home/runner/android
+2026-12-10T18:00:59.0548557Z [36;1mcd /home/runner/android[0m
+2026-12-10T18:00:59.0548838Z [36;1mecho "== full checkout"[0m
+2026-12-10T18:00:59.0549107Z [36;1mdu -sh . 2>/dev/null[0m
+2026-12-10T18:00:59.0549344Z [36;1mecho "== .repo"[0m
+2026-12-10T18:00:59.0549618Z [36;1mdu -sh .repo 2>/dev/null[0m
+2026-12-10T18:00:59.0549895Z [36;1mecho "== working tree without .repo"[0m
+2026-12-10T18:00:59.0550283Z [36;1mdu -sh --exclude=.repo . 2>/dev/null[0m
+2026-12-10T18:00:59.0550825Z [36;1mecho "== project count"[0m
+2026-12-10T18:00:59.0551141Z [36;1mfind . -maxdepth 6 -name .git -type d | wc -l[0m
+2026-12-10T18:00:59.0551464Z [36;1mecho "== file count"[0m
+2026-12-10T18:00:59.0551780Z [36;1mfind . -path ./.repo -prune -o -type f -print | wc -l[0m
+2026-12-10T18:00:59.1467849Z shell: /usr/bin/bash -e {0}
+2026-12-10T18:00:59.1468170Z ##[endgroup]
+2026-12-10T18:00:59.1527605Z == full checkout
+2026-12-10T18:01:01.4625592Z 30G	.
+2026-12-10T18:01:01.4627166Z == .repo
+2026-12-10T18:01:01.5692228Z 9.1G	.repo
+2026-12-10T18:01:01.5694723Z == working tree without .repo
+2026-12-10T18:01:03.6881392Z 21G	.
+2026-12-10T18:01:03.6883562Z == project count
+2026-12-10T18:01:03.9946367Z 1
+2026-12-10T18:01:03.9950451Z == file count
+2026-12-10T18:01:04.6891688Z 525540
+2026-12-10T18:01:04.6951933Z ##[group]Run cd /home/runner/android
+2026-12-10T18:01:04.6952411Z [36;1mcd /home/runner/android[0m
+2026-12-10T18:01:04.6952740Z [36;1mrm -rf .repo[0m
+2026-12-10T18:01:04.6953258Z [36;1mfind . -maxdepth 8 -name .git -type d -prune -exec rm -rf {} + 2>/dev/null || true[0m
+2026-12-10T18:01:04.6953739Z [36;1mecho "== pruned tree"[0m
+2026-12-10T18:01:04.6954036Z [36;1mdu -sh . 2>/dev/null[0m
+2026-12-10T18:01:04.6954368Z [36;1mdf -h /[0m
+2026-12-10T18:01:04.6993151Z shell: /usr/bin/bash -e {0}
+2026-12-10T18:01:04.6993462Z ##[endgroup]
+2026-12-10T18:01:05.7919250Z == pruned tree
+2026-12-10T18:01:06.7748835Z 21G	.
+2026-12-10T18:01:06.7764257Z Filesystem            Size  Used Avail Use% Mounted on
+2026-12-10T18:01:06.7764783Z /dev/mapper/cow-root  145G   78G   68G  54% /
+2026-12-10T18:01:06.7859880Z Cleaning up orphan processes
