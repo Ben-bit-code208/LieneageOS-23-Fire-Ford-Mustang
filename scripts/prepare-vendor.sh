@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
 # Generate vendor/amazon/mustang from the public FireOS 7 device dump.
 #
-# Why: device/amazon/mustang/proprietary-files.txt lists 420 blob entries (419
-# required; vendor/lib/libksensor.so is marked as removed). The published vendor
-# repositories (kazunari03/android_vendor_amazon_mustang 208 files +
-# mt8163/android_vendor_amazon_mt8163 317 files) satisfy only 130 of them, so
-# building against them cannot work. The dump contains 419/420.
+# Why: device/amazon/mustang/proprietary-files.txt lists 420 entries (419
+# required; vendor/lib/libksensor.so is marked removed). The published vendor
+# repositories (kazunari03/android_vendor_amazon_mustang + mt8163 vendor) cover
+# only ~31% of them, so building against them cannot work.
+#
+# Measured against the pinned dump revision: 416 files are extracted (415 of
+# the 419 required, plus libksensor) and exactly 4 entries are missing. Three
+# are absent from the dump; the fourth is a malformed line in the device tree
+# that names a destination path as if it were a source. extract_utils.sh still
+# emits a PRODUCT_COPY_FILES entry for every one of them, and AOSP make treats a
+# missing copy source as fatal, so scripts/fix-vendor-makefiles.py prunes those
+# entries after extraction (details in docs/BUILD-PLAN.md, section 6).
 #
 # The dump layout matches what extract_utils.sh expects: vendor/... at the top
 # level (candidate "$SRC/${1#/system}") and the system image unpacked under
@@ -19,10 +26,24 @@ DEST="$ROOT/$(jq -r .dest <<< "$SPEC")"
 REPO=$(jq -r .repo <<< "$SPEC")
 REV=$(jq -r .revision <<< "$SPEC")
 
+# Removes blob references whose file was not extracted. Runs on both paths
+# below so that a checkpoint created before this check existed is repaired too.
+finalize() {
+    [[ -f "$DEST/Android.mk" ]] || die "vendor extraction produced no $DEST/Android.mk"
+    [[ -f "$DEST/${DEVICE}-vendor.mk" ]] || die "vendor extraction produced no ${DEVICE}-vendor.mk"
+    python3 "$WORKSPACE/scripts/fix-vendor-makefiles.py" "$ROOT" "${DEST#"$ROOT"/}" \
+        || die "vendor makefiles still reference files that do not exist"
+    log "vendor tree ready: $(find "$DEST" -type f | wc -l) files, $(du -sh "$DEST" | cut -f1)"
+}
+
 if [[ -f "$DEST/Android.mk" && -f "$DEST/${DEVICE}-vendor.mk" ]]; then
-    log "vendor tree already present at ${DEST#"$ROOT"/} ($(find "$DEST" -type f | wc -l) files)"
+    log "vendor tree already present at ${DEST#"$ROOT"/} (restored from checkpoint)"
+    finalize
     exit 0
 fi
+
+[[ -d "$ROOT/tools/extract-utils" ]] \
+    || die "tools/extract-utils is missing; it is a shallow_project of $DEVICE.json"
 
 # extract_utils.sh uses ${PATCHELF} to rewrite NEEDED entries; its own copy
 # lives in prebuilts/extract-tools, which is not part of the 18.1 manifest.
@@ -30,8 +51,8 @@ if ! command -v patchelf >/dev/null; then
     log "installing patchelf (needed by the device's blob_fixup hooks)"
     sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends patchelf
 fi
-export PATCHELF
 PATCHELF=$(command -v patchelf)
+export PATCHELF
 
 DUMP="$HOME/dump"
 log "fetching device dump $REPO@$REV"
@@ -49,18 +70,16 @@ log "dump size: $(du -sh "$DUMP" | cut -f1)"
 log "running the device tree's extract-files.sh against the dump"
 cd "$ROOT/device/amazon/$DEVICE" || exit 1
 chmod +x extract-files.sh setup-makefiles.sh
-# 420 blobs; the output is long, so keep only the tail plus every failure line.
+# 420 entries; the output is long, so keep only the failures plus the tail.
 set +e
 ./extract-files.sh "$DUMP" > "$HOME/extract.log" 2>&1
 rc=$?
 set -e
-grep -E "!!|error|not found" "$HOME/extract.log" | head -30 || true
-tail -15 "$HOME/extract.log"
+grep -E "^ *!!" "$HOME/extract.log" | head -30 || true
+tail -5 "$HOME/extract.log"
 [[ $rc -eq 0 ]] || die "extract-files.sh failed with rc=$rc"
 
-[[ -f "$DEST/Android.mk" ]] || die "vendor extraction produced no $DEST/Android.mk"
-[[ -f "$DEST/${DEVICE}-vendor.mk" ]] || die "vendor extraction produced no ${DEVICE}-vendor.mk"
-log "vendor tree generated: $(find "$DEST" -type f | wc -l) files, $(du -sh "$DEST" | cut -f1)"
+finalize
 
 log "reclaiming dump clone"
 rm -rf "$DUMP"
