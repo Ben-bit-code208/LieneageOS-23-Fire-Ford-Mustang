@@ -78,11 +78,19 @@ runner (run [48610247960](https://github.com/Ben-bit-code208/LieneageOS-23-Fire-
 
 A full build does not fit into one job, so state has to survive between jobs.
 
-* **Checkpoints are workflow artifacts**, split into 1900 MiB parts, uploaded
-  with `compression-level: 0` (the data is already zstd-compressed), retention
-  **1 day**, and **deleted by the `cleanup` job** at the end of the run.
-* Compressed snapshots are roughly 3:1 for `out/`, so a 20 GB `out/` costs
-  ~7 GB of upload (~2 min) and ~7 GB of download (~4 min).
+* A checkpoint is one `zstd -5 --long=27` tar stream of `out/` (plus the
+  target's `state_extra`, e.g. the generated `vendor/amazon` for `mustang`),
+  split into 1900 MiB parts named `out-<device>-part-01…08`, each uploaded as
+  its own artifact with `compression-level: 0` (the stream is already
+  compressed) and retention **1 day**.
+* `scripts/state.sh` refuses to write more than 8 parts, because the workflow
+  only has 8 upload steps: a silently truncated checkpoint would corrupt the
+  next chunk, a loud failure only costs one chunk.
+* Uploads use `overwrite: true`, so chunk *N+1* replaces chunk *N*'s parts
+  instead of accumulating storage.
+* The `cleanup` job deletes the parts **only when a ROM was produced**. After a
+  failure they are kept so the build can be inspected, and expire on their own
+  after a day.
 * Releases are used only for the final ROM, never as a cache. Cache storage is
   limited to 10 GB per repository and is not used, because it cannot hold a
   build tree and its eviction rules are not deterministic.
@@ -136,9 +144,9 @@ Per chunk (`.github/workflows/_chunk.yml`):
 8. if a flashable zip exists → upload it as `rom-<device>`
    else → zstd-tar `out/` (+`vendor/amazon`) and upload `out-<device>`
 
-Budget arithmetic: 4 chunks × 280 min build = ~18.7 h of compile time, plus
-~40 min overhead per chunk, each job staying under the 6 h limit
-(`timeout-minutes: 350`).
+Budget arithmetic: `chunk_minutes` is per-device data in `targets/<device>.json`
+(260 min), so 4 chunks give ~17.3 h of compile time; the job itself is capped
+at 350 min so the snapshot and upload still fit inside GitHub's 6 h job limit.
 
 ---
 
@@ -187,10 +195,25 @@ build time. The generated tree is part of the checkpoint, so this cost is paid
 once per run.
 
 `vendor/amazon/mt8163` supplies the MediaTek HAL modules that `device.mk`
-requires and that no device repo provides: `lights.mt8163`,
-`power.mt8163`, `memtrack.mt8163`, `thermal.mt8163`, `sensors.mt8163`,
-`audio.r_submix.mt8163` (verified by reading their `Android.mk`/`Android.bp`
-in that repository).
+requires and that the mustang device tree does not provide. Verified by reading
+the makefiles at the pinned commit (`TARGET_BOARD_PLATFORM := mt8163` in the
+device's `BoardConfig.mk`, so the `$(TARGET_BOARD_PLATFORM)` forms expand to the
+required names):
+
+| Module required by `device.mk` | Defined as | File |
+|---|---|---|
+| `lights.mt8163` | `lights.mt8163` | `proprietary/hardware/liblights/Android.mk` |
+| `android.hardware.light@2.0-impl-mediatek` | same | `proprietary/hardware/liblights/2.0/default/Android.mk` |
+| `memtrack.mt8163` | `memtrack.$(TARGET_BOARD_PLATFORM)` | `proprietary/hardware/memtrack/Android.mk` |
+| `sensors.mt8163` | `sensors.$(TARGET_BOARD_PLATFORM)` | `proprietary/hardware/sensor/Android.mk` |
+| `power.mt8163` | `power.mt8163` | `proprietary/hardware/power/Android.bp` |
+| `thermal.mt8163` | `thermal.mt8163` | `proprietary/hardware/thermal/Android.bp` |
+| `thermal_manager` | same | `proprietary/external/thermal_manager/Android.bp` |
+| `audio.r_submix.mt8163` | `audio.r_submix.$(TARGET_BOARD_PLATFORM)` | `proprietary/hardware/audio_remote_submix/Android.mk` |
+| `android.hardware.bluetooth@1.0-impl-mediatek` | same | `proprietary/hardware/interfaces/bluetooth/Android.bp` |
+
+The vendor tree also ships `mt8163-vendor.mk`, which `device.mk` `include`s
+unconditionally, and `BoardConfigVendor.mk`.
 
 ---
 
@@ -198,16 +221,22 @@ in that repository).
 
 | Risk | Impact | Mitigation / kill criterion |
 |---|---|---|
-| `ford`: Jack server (cm-14.1 compiles with Jack) fails in the container | build stops early | jack is started with fixed VM arguments; if it cannot run, disable Jack per module is not viable → report as blocked, don't fake a zip |
-| `ford`: `out/` larger than the checkpoint math assumes | disk full | prune + delete `.repo` (20 GB margin) before snapshotting |
-| `mustang`: `out/` (arm64+arm) fills the 51 GB left after sync | disk full | `prune_repo` already available as a switch; checkpoint excludes `.repo` |
+| `ford`: Jack server (cm-14.1 compiles with Jack) fails in the container | build stops early | jack server is pre-started with fixed VM arguments; if it cannot run, per-module Jack is not optional → report as blocked, don't fake a zip |
+| `ford`: host tools of AOSP 7.1 do not compile with the Ubuntu 20.04 host gcc | build stops in `out/host` | the failing module is named in the log; fix in the pinned Dockerfile, not in the source tree |
+| either: `out/` grows past the 8-part checkpoint limit (14.8 GiB compressed) | checkpoint refused | `state.sh` fails loudly instead of truncating; raise the part count or prune `out/target/product/*/obj/KERNEL_OBJ` |
+| `mustang`: `out/` (arm64+arm) does not fit next to the 59 GB tree | disk full ("No space left on device") | `prune_repo: true` removes `.repo` after sync (frees 20 GB); checkpoints live in the same volume but are deleted right after restore |
 | `mustang`: dump extraction misses a required blob | build error naming the file | add the file from the vendor repo / mark it optional with a documented reason |
 | `mustang`: known hardware bug (microphone, battery-lifetime service) | ROM builds but feature is broken | documented in `docs/INSTALL-mustang.md`; not a build failure |
-| GitHub ToS: artifacts used as storage | account risk | checkpoints are ≤1 day retention, deleted in `cleanup`, never used to host ROMs |
+| GitHub ToS: artifacts used as storage | account risk | checkpoints have 1-day retention, are removed by `cleanup` when a ROM exists, and never host the ROM itself (that is a release) |
 
-Kill criteria: if a target has not produced a flashable zip after 4 chunks,
-the run fails and keeps the checkpoint artifact for inspection instead of
-publishing anything.
+Kill criteria: if a target has not produced a flashable zip after 4 chunks, the
+chain stops, the checkpoint is kept for inspection and nothing is published.
+
+### Things that already broke once
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| run 48616835216 failed in 62 s, `chunk-1` never started ("Unexpected value '260' / evaluate reusable workflow inputs") | a `number` input was passed as `${{ inputs.chunk_minutes \|\| 260 }}` from the dispatch form | the input was removed; the budget is read from `targets/<device>.json` |
 
 ---
 
@@ -221,6 +250,20 @@ Verified by running it:
   Python 2.7 availability
 * every pinned repository/commit resolves
 * blob coverage of all candidate vendor repositories (file-level comparison)
+* every package named in both Dockerfiles exists in the Ubuntu 20.04 archive
+  (checked against the `Packages.gz` indexes of `main`, `universe`,
+  `restricted`, `multiverse` for amd64 and i386, not against a blog post)
+* `patchelf`/`brotli` exist in the Ubuntu 24.04 archive on the runner, which
+  `extract-files.sh` needs (its own copy lives in `prebuilts/extract-tools`,
+  which is *not* part of the 18.1 manifest, so `scripts/prepare-vendor.sh`
+  installs it)
+* the dump layout (`vendor/...` at the top level) matches what
+  `extract_utils.sh` looks for: it tries `$SRC/$file`, `$SRC/${file#/system}`
+  and `$SRC/system/$file`, so the dump root can be used unchanged
+* `mt8163/android_vendor_amazon_mt8163` really defines every HAL module that
+  `device.mk` requires (table in §6)
+* the whole pipeline definition passes `actionlint` and all shell code passes
+  `shellcheck -S warning`
 
 **Not yet verified:** that `mka bacon` completes for either device on this
 runner, and therefore that the produced zip boots. Until a run finishes with a
