@@ -72,6 +72,24 @@ runner (run [48610247960](https://github.com/Ben-bit-code208/LieneageOS-23-Fire-
 | `cm-14.1` | 30 GB | 9.1 GB | 21 GB | 525,540 | 4m11s |
 | `lineage-18.1` | 78 GB | 20 GB | 59 GB | 842,309 | 7m57s |
 
+Those numbers are for the **upstream** manifest only. The device projects are
+deliberately *not* added to it, because they are pinned to commit SHAs and
+`repo` cannot shallow-fetch a SHA: it fetches the full history of the fork.
+Measured fork sizes (GitHub API `size`, 2026-12):
+
+| Repository | History | Needed snapshot |
+|---|---|---|
+| `cm14-mt8127/kernel_amazon_mt8127-common` | 669 GB | 144 MB pack + 659 MB tree, **30 s** |
+| `GuestyMC/android_kernel_amazon_mustang` | 169 GB | one snapshot |
+| `mt8163/android_vendor_amazon_mt8163` | 64 GB | 2.7 MB tree, 317 files |
+| `cm14-mt8127/device_amazon_mt8127-common` | 27 GB | one snapshot |
+| `cm14-mt8127/vendor_amazon_mt8127-common` | 16 GB | one snapshot |
+
+So `scripts/fetch-projects.sh` fetches each pinned project with
+`git fetch --depth 1 origin <sha>` into its final path. The trade-off is
+explicit: those directories are plain git checkouts without `repo` bookkeeping,
+and every chunk re-fetches them instead of updating them incrementally.
+
 ---
 
 ## 3. Checkpoint storage
@@ -80,11 +98,13 @@ A full build does not fit into one job, so state has to survive between jobs.
 
 * A checkpoint is one `zstd -5 --long=27` tar stream of `out/` (plus the
   target's `state_extra`, e.g. the generated `vendor/amazon` for `mustang`),
-  split into 1900 MiB parts named `out-<device>-part-01…08`, each uploaded as
+  split into 1900 MiB parts named `out-<device>-part-01…12`, each uploaded as
   its own artifact with `compression-level: 0` (the stream is already
   compressed) and retention **1 day**.
-* `scripts/state.sh` refuses to write more than 8 parts, because the workflow
-  only has 8 upload steps: a silently truncated checkpoint would corrupt the
+* 12 parts = 22.3 GB compressed. A 14.1 `out/` is ~10–15 GB raw, an 18.1
+  `out/` (arm64+arm) 30–45 GB; at ~2.5:1 that needs 4–18 GB.
+* `scripts/state.sh` refuses to write more than 12 parts, because the workflow
+  only has 12 upload steps: a silently truncated checkpoint would corrupt the
   next chunk, a loud failure only costs one chunk.
 * Uploads use `overwrite: true`, so chunk *N+1* replaces chunk *N*'s parts
   instead of accumulating storage.
@@ -136,13 +156,15 @@ Per chunk (`.github/workflows/_chunk.yml`):
 
 1. verify every pinned SHA still resolves (fails the job instead of inventing sources)
 2. prune the runner image (~30.5 GB)
-3. `repo init` + `repo sync` the pinned tree (4–8 min, 30–78 GB)
-4. reset source mtimes to a fixed epoch
-5. restore `out/` from the `out-<device>` artifact if it exists
-6. generate `vendor/amazon/mustang` from the device dump (mustang only)
-7. run `mka bacon` under a wall-clock budget inside the container
-8. if a flashable zip exists → upload it as `rom-<device>`
-   else → zstd-tar `out/` (+`vendor/amazon`) and upload `out-<device>`
+3. `repo init` + `repo sync` upstream only (4–8 min, 30–78 GB)
+4. fetch the pinned device projects with `git fetch --depth 1` (seconds to a
+   minute; never their history)
+5. reset source mtimes to a fixed epoch
+6. restore `out/` from the `out-<device>-part-*` artifacts if they exist
+7. generate `vendor/amazon/mustang` from the device dump (mustang only)
+8. run `mka bacon` under a wall-clock budget inside the container
+9. if a flashable zip exists → upload it as `rom-<device>`
+   else → zstd-tar `out/` (+`vendor/amazon`) and upload `out-<device>-part-NN`
 
 Budget arithmetic: `chunk_minutes` is per-device data in `targets/<device>.json`
 (260 min), so 4 chunks give ~17.3 h of compile time; the job itself is capped
@@ -152,7 +174,9 @@ at 350 min so the snapshot and upload still fit inside GitHub's 6 h job limit.
 
 ## 6. Source verification
 
-Resolved with the GitHub API and re-checked by `scripts/verify-targets.sh`:
+Resolved with the GitHub API and re-checked by `scripts/verify-targets.sh`,
+which reads the same `shallow_projects` array in `targets/<device>.json` that
+`scripts/fetch-projects.sh` checks out, so pins cannot drift between the two:
 
 ### `ford` — LineageOS 14.1
 
@@ -237,6 +261,7 @@ chain stops, the checkpoint is kept for inspection and nothing is published.
 | Symptom | Cause | Fix |
 |---|---|---|
 | run 48616835216 failed in 62 s, `chunk-1` never started ("Unexpected value '260' / evaluate reusable workflow inputs") | a `number` input was passed as `${{ inputs.chunk_minutes \|\| 260 }}` from the dispatch form | the input was removed; the budget is read from `targets/<device>.json` |
+| run 48617397617 sat in "Sync LineageOS source" for 10+ min after the checkout already covered 500k files, and had to be cancelled | the pinned projects were added as a `repo` local manifest; `repo` cannot shallow-fetch a SHA, so it started downloading the 669 GB/169 GB fork histories | the local manifests were replaced by `shallow_projects` + `git fetch --depth 1 <sha>` (`scripts/fetch-projects.sh`) |
 
 ---
 

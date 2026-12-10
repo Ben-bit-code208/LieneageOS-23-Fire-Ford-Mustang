@@ -56,8 +56,11 @@ jobs:
       - name: Reclaim runner disk
         run: bash scripts/prune-runner.sh
 
-      - name: Sync LineageOS source
+      - name: Sync upstream LineageOS source
         run: bash scripts/sync-source.sh
+
+      - name: Fetch pinned device projects (depth 1)
+        run: bash scripts/fetch-projects.sh
 
       - name: Ensure lunch product resolves
         run: bash scripts/ensure-product.sh
@@ -112,7 +115,11 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: out-$DEVICE-part-01
-          path: /home/runner/state/state.tar.zst.part-aa
+          # SHA256SUMS travels with part 01 so the next chunk can verify the
+          # whole set before extracting it.
+          path: |
+            /home/runner/state/state.tar.zst.part-aa
+            /home/runner/state/SHA256SUMS
           retention-days: 1
           overwrite: true
           compression-level: 0

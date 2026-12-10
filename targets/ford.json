@@ -13,7 +13,33 @@
   "container_tag": "lineage-build:ford",
   "jobs": 4,
   "chunk_minutes": 260,
-  "shallow": false,
+  "shallow_projects": [
+    {
+      "path": "device/amazon/ford",
+      "repo": "cm14-mt8127/device_amazon_ford",
+      "revision": "191e6b47a0bb2371fbe063df3a69c0926f1f28ed"
+    },
+    {
+      "path": "device/amazon/mt8127-common",
+      "repo": "cm14-mt8127/device_amazon_mt8127-common",
+      "revision": "dbc1218b1ebd189d07123c2ac19676c25db9ab8d"
+    },
+    {
+      "path": "kernel/amazon/mt8127-common",
+      "repo": "cm14-mt8127/kernel_amazon_mt8127-common",
+      "revision": "4045305775d6bbbfaf45fd4f33109937a1eb4057"
+    },
+    {
+      "path": "vendor/amazon/ford",
+      "repo": "cm14-mt8127/vendor_amazon_ford",
+      "revision": "80afcfc1dd7a68e503762e7e9d21dc6a9cc106c6"
+    },
+    {
+      "path": "vendor/amazon/mt8127-common",
+      "repo": "cm14-mt8127/vendor_amazon_mt8127-common",
+      "revision": "b0fb3e39a564f3d51a395103184fa9cbccfa7675"
+    }
+  ],
   "prune_repo": false,
   "allow_missing_dependencies": false,
   "vendor_from_dump": null,

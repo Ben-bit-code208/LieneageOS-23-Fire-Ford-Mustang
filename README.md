@@ -65,11 +65,10 @@ Install instructions: [`docs/INSTALL-ford.md`](docs/INSTALL-ford.md),
 ```
 .github/workflows/build.yml     entry point (preflight, 4 chunks, publish, cleanup)
 .github/workflows/_chunk.yml    reusable single-chunk build
-.ci/Dockerfile.ford             Ubuntu 18.04: JDK 8, Python 2, make 4.1
+.ci/Dockerfile.ford             Ubuntu 20.04: JDK 8, Python 2, make 4.2
 .ci/Dockerfile.mustang          Ubuntu 20.04: AOSP 11 build deps
 .ci/run-build.sh                in-container build entry point
-scripts/                        prune, sync, mtime, checkpoint, build, package
-targets/<device>.json           per-device configuration
-targets/local_manifests/        pinned device/kernel/vendor projects
+scripts/                        prune, sync, fetch, mtime, checkpoint, build, package
+targets/<device>.json           per-device config + pinned device projects
 docs/probes/                    the one-off measurement workflows (archive)
 ```

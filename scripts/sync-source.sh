@@ -1,6 +1,19 @@
 #!/usr/bin/env bash
-# Check out the pinned LineageOS source tree into $ROOT.
-# Measured timings (run 48610247960): cm-14.1 4m11s / 30 GB, lineage-18.1 7m57s / 78 GB.
+# Check out the upstream LineageOS tree into $ROOT.
+#
+# Only the upstream manifest is synced here. The device-specific projects
+# (device tree, kernel, vendor, tools/extract-utils) are fetched by
+# scripts/fetch-projects.sh, because they are pinned to exact commit SHAs and
+# `repo` cannot shallow-fetch a SHA: it falls back to downloading full history.
+# Measured history sizes of those forks (GitHub API, 2026-12):
+#
+#   cm14-mt8127/kernel_amazon_mt8127-common     669 GB
+#   GuestyMC/android_kernel_amazon_mustang      169 GB
+#   mt8163/android_vendor_amazon_mt8163          64 GB
+#   cm14-mt8127/device_amazon_mt8127-common      27 GB
+#
+# Measured timings for this upstream-only sync (run 48610247960):
+# cm-14.1 4m11s / 30 GB, lineage-18.1 7m57s / 78 GB.
 source "$(dirname "$0")/lib.sh"
 
 BRANCH=$(tgt .lineage_branch)
@@ -29,8 +42,13 @@ INIT_ARGS=(-u https://github.com/LineageOS/android.git -b "$BRANCH" --no-clone-b
 [[ "$SHALLOW" == "true" ]] && INIT_ARGS+=(--depth=1)
 time repo init "${INIT_ARGS[@]}" --no-repo-verify
 
-mkdir -p .repo/local_manifests
-cp "$WORKSPACE/targets/local_manifests/$DEVICE.xml" .repo/local_manifests/fire7.xml
+# Never let a stale local manifest re-introduce the SHA-pinned projects: repo
+# would fetch their full history again. A leftover file from the aborted run
+# 48617397617 is the reason this is explicit rather than implied.
+if [[ -d .repo/local_manifests ]]; then
+    log "removing local manifests from previous runs"
+    rm -rf .repo/local_manifests
+fi
 
 log "repo sync ($BRANCH)"
 for attempt in 1 2 3; do
@@ -42,14 +60,10 @@ for attempt in 1 2 3; do
     sleep 20
 done
 
-log "post-sync verification"
-for path in "device/amazon/$DEVICE" build/envsetup.sh; do
-    [[ -e "$path" ]] || die "expected path missing after sync: $path"
-done
-ls -d device/amazon/* vendor/amazon/* 2>/dev/null || true
+[[ -f build/envsetup.sh ]] || die "upstream checkout is incomplete: no build/envsetup.sh"
 
 if [[ "$(tgt .prune_repo)" == "true" ]]; then
-    log "removing .repo to reclaim disk"
+    log "removing .repo to reclaim disk (git history is not needed by the build)"
     rm -rf .repo
     # Project .git directories are symlinks into .repo; drop them and give the
     # top level a minimal repository so `git rev-parse` style probes still work.
