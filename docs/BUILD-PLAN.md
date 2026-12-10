@@ -177,6 +177,20 @@ Budget arithmetic: `chunk_minutes` is per-device data in `targets/<device>.json`
 (260 min), so 4 chunks give ~17.3 h of compile time; the job itself is capped
 at 350 min so the snapshot and upload still fit inside GitHub's 6 h job limit.
 
+Measured overhead per chunk (run 48621548494, `ford`, real steps, not estimates):
+
+| Step | Duration |
+|---|---|
+| checkout + preflight verification | 3 s |
+| prune runner image (incl. apt for zstd) | 2m05s |
+| `repo init` + depth-1 sync of cm-14.1 | 4m43s |
+| depth-1 fetch of the 5 pinned projects (incl. the 669 GB kernel fork) | **31 s** |
+| product wrapper, mtime normalisation, checkpoint lookup | 5 s |
+| compile budget | 260 min |
+
+So a chunk spends ~7.5 min on setup and ~260 min compiling, which is why the
+job timeout is 350 min rather than 300.
+
 ---
 
 ## 6. Source verification
