@@ -1,0 +1,66 @@
+name: probe-sources
+
+# Disposable source-footprint probe. Not part of the build pipeline.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/probe-sources.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  footprint:
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [lineage-18.1, lineage-14.1]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Install repo
+        run: |
+          mkdir -p ~/bin
+          curl -s https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
+          chmod +x ~/bin/repo
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          git config --global user.email "ci@example.invalid"
+          git config --global user.name "CI"
+          git config --global color.ui false
+
+      - name: Init ${{ matrix.branch }}
+        run: |
+          mkdir -p /home/runner/android
+          cd /home/runner/android
+          time repo init -u https://github.com/LineageOS/android.git -b ${{ matrix.branch }} --depth=1 --no-clone-bundle --no-repo-verify
+
+      - name: Sync ${{ matrix.branch }}
+        run: |
+          cd /home/runner/android
+          df -h /
+          time repo sync -c --depth=1 --no-clone-bundle -j4 --force-sync --no-tags
+          df -h /
+
+      - name: Measure
+        run: |
+          cd /home/runner/android
+          echo "== full checkout"
+          du -sh . 2>/dev/null
+          echo "== .repo"
+          du -sh .repo 2>/dev/null
+          echo "== working tree without .repo"
+          du -sh --exclude=.repo . 2>/dev/null
+          echo "== project count"
+          find . -maxdepth 6 -name .git -type d | wc -l
+          echo "== file count"
+          find . -path ./.repo -prune -o -type f -print | wc -l
+
+      - name: Measure after removing .repo and .git metadata
+        run: |
+          cd /home/runner/android
+          rm -rf .repo
+          find . -maxdepth 8 -name .git -type d -prune -exec rm -rf {} + 2>/dev/null || true
+          echo "== pruned tree"
+          du -sh . 2>/dev/null
+          df -h /
