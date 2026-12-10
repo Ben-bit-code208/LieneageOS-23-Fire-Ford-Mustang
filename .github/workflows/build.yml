@@ -13,10 +13,6 @@ on:
         type: choice
         options: [ford, mustang]
         default: ford
-      chunk_minutes:
-        description: "Compile budget per job in minutes (max 290)"
-        type: number
-        default: 260
       publish_release:
         description: "Create a GitHub release with the ROM"
         type: boolean
@@ -63,7 +59,6 @@ jobs:
     with:
       device: ${{ inputs.device || 'ford' }}
       chunk: 1
-      chunk_minutes: ${{ inputs.chunk_minutes || 260 }}
 
   chunk-2:
     needs: chunk-1
@@ -72,7 +67,6 @@ jobs:
     with:
       device: ${{ inputs.device || 'ford' }}
       chunk: 2
-      chunk_minutes: ${{ inputs.chunk_minutes || 260 }}
 
   chunk-3:
     needs: chunk-2
@@ -81,7 +75,6 @@ jobs:
     with:
       device: ${{ inputs.device || 'ford' }}
       chunk: 3
-      chunk_minutes: ${{ inputs.chunk_minutes || 260 }}
 
   chunk-4:
     needs: chunk-3
@@ -90,7 +83,6 @@ jobs:
     with:
       device: ${{ inputs.device || 'ford' }}
       chunk: 4
-      chunk_minutes: ${{ inputs.chunk_minutes || 260 }}
 
   publish:
     needs: [chunk-1, chunk-2, chunk-3, chunk-4]

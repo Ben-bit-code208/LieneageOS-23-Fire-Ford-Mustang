@@ -20,9 +20,6 @@ on:
       chunk:
         type: number
         required: true
-      chunk_minutes:
-        type: number
-        default: 260
     outputs:
       built:
         description: "true when a flashable ROM zip was produced"
@@ -51,7 +48,7 @@ jobs:
       - name: Show target
         run: |
           jq . "targets/$DEVICE.json"
-          echo "chunk ${{ inputs.chunk }}, budget ${{ inputs.chunk_minutes }} min"
+          echo "chunk ${{ inputs.chunk }}, compile budget $(jq -r .chunk_minutes "targets/$DEVICE.json") min"
 
       - name: Verify pinned sources resolve
         run: bash scripts/verify-targets.sh
@@ -89,7 +86,7 @@ jobs:
 
       - name: Build
         id: build
-        run: bash scripts/build-in-container.sh "${{ inputs.chunk_minutes }}"
+        run: bash scripts/build-in-container.sh
 
       - name: Collect flashable outputs
         id: rom
