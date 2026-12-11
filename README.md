@@ -16,19 +16,33 @@ floor LineageOS 19+ needs for eBPF, and no `mustang` device tree newer than
 
 ## Status
 
-**Pipeline implemented and its environment verified. No build has finished
-yet, so no flashable ROM is claimed.** See `docs/BUILD-PLAN.md` §8.
+**No ROM has been produced yet. Nothing in this repository is claimed to boot.**
+See `docs/BUILD-PLAN.md` §8 for the full verification log.
 
 Verified so far (all from real workflow runs in this repository):
 
-* GitHub-hosted runner has 4 vCPU, 15 GiB RAM, **145 GB disk** (not the
+* GitHub-hosted runner has 4 vCPU, 16 GiB RAM, **145 GB disk** (not the
   documented 14 GB), ~70 MB/s artifact upload, ~31 MB/s download
 * 30.5 GB of the runner image can be reclaimed before the build
 * LineageOS 14.1 checkout: 30 GB / 4m11s; LineageOS 18.1: 78 GB / 7m57s
-* Legacy toolchain (JDK 8 + Python 2.7) available through Docker
+* pinned device projects fetched in **31 s** even though their fork histories
+  are 669 GB / 169 GB / 64 GB, because they are fetched with `--depth 1 <sha>`
+* Legacy toolchain (JDK 8 + Python 2.7) builds and runs inside the pinned
+  `ubuntu:20.04` container
 * Every pinned device/kernel/vendor commit resolves
-* `mustang` vendor blobs can be produced from the public FireOS dump
-  (419 of 420 required files present)
+* `mustang` vendor blobs can be produced from the public FireOS dump: 416 files
+  extracted, 4 of 420 spec entries are genuinely unavailable and are pruned with
+  a recorded reason
+* the mt8127 `frameworks/av` patches apply cleanly to the current `cm-14.1` tip
+
+Runs so far (all failures, kept for traceability):
+
+| Run | Result | Cause |
+|---|---|---|
+| 48616835216 | failed in 62 s | reusable-workflow `number` input rejected by GitHub |
+| 48617397617 | cancelled | `repo` was asked to fetch SHA-pinned forks and started downloading 669 GB of history |
+| 48620048485 | cancelled | `ford` was configured for full-history sync; depth-1 sync is the measured configuration |
+| 48621548494 | failed in build step | container never received `$WORKSPACE`, so the entry point resolved to `/.ci/run-build.sh` (rc=127) |
 
 ## How it works
 
