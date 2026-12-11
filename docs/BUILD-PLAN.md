@@ -169,12 +169,16 @@ Per chunk (`.github/workflows/_chunk.yml`):
 5. apply the device tree's own patches (`frameworks/av` for `ford`: MediaTek
    colour format, camera support, microphone fix; verified to apply cleanly to
    the current `cm-14.1` tip, commit `9988512`)
-6. reset source mtimes to a fixed epoch (after patching, so patched files are
+6. make `lunch lineage_ford-userdebug` resolvable: the pinned `ford` tree's
+   `AndroidProducts.mk` lists only `full_ford.mk`, so a `lineage_ford.mk`
+   wrapper is generated and registered (the alternative would be editing a
+   pinned upstream repository)
+7. reset source mtimes to a fixed epoch (after patching, so patched files are
    not newer than the restored objects)
-7. restore `out/` from the `out-<device>-part-*` artifacts if they exist
-8. generate `vendor/amazon/mustang` from the device dump (mustang only)
-9. run `mka bacon` under a wall-clock budget inside the container
-10. if a flashable zip exists → upload it as `rom-<device>`
+8. restore `out/` from the `out-<device>-part-*` artifacts if they exist
+9. generate `vendor/amazon/mustang` from the device dump (mustang only)
+10. run `mka bacon` under a wall-clock budget inside the container
+11. if a flashable zip exists → upload it as `rom-<device>`
     else → zstd-tar `out/` (+`vendor/amazon`) and upload `out-<device>-part-NN`
 
 Budget arithmetic: `chunk_minutes` is per-device data in `targets/<device>.json`
@@ -341,6 +345,16 @@ Verified by running it:
   and `$SRC/system/$file`, so the dump root can be used unchanged
 * `mt8163/android_vendor_amazon_mt8163` really defines every HAL module that
   `device.mk` requires (table in §6)
+* the `ford` vendor audit: all 212 spec entries exist, every
+  `PRODUCT_COPY_FILES` source and `LOCAL_SRC_FILES` module resolves, no
+  conflicting destinations (§6)
+* the three `mt8127` `frameworks/av` patches apply cleanly to `cm-14.1`
+  `frameworks/av` `9988512` (`git am`), and a second run detects them as
+  already applied instead of failing
+* the checkpoint round trip, locally: `state.sh save` → `restore` reproduces
+  `out/` and `state_extra` byte-for-byte, a part that is not listed in
+  `SHA256SUMS` is refused, and restored root-owned paths are handed back to the
+  runner user
 * the whole pipeline definition passes `actionlint` and all shell code passes
   `shellcheck -S warning`
 
