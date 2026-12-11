@@ -64,10 +64,29 @@ restore)
     [[ -f "$STATE_DIR/SHA256SUMS" ]] || die "no checkpoint in $STATE_DIR (SHA256SUMS missing)"
     log "verifying checkpoint checksums"
     ( cd "$STATE_DIR" && sha256sum -c SHA256SUMS )
+
+    # sha256sum -c only proves that the listed parts are intact. A part left
+    # over from an earlier, larger checkpoint of this run would not be listed,
+    # yet `cat part-??` would happily append it and hand tar a stream that ends
+    # in garbage. The manifest is authoritative, so anything outside it goes.
+    shopt -s nullglob
+    for part in "$STATE_DIR"/state.tar.zst.part-*; do
+        if ! grep -qF "$(basename "$part")" "$STATE_DIR/SHA256SUMS"; then
+            warn "dropping stale checkpoint part $(basename "$part") (not in SHA256SUMS)"
+            rm -f "$part"
+        fi
+    done
+    shopt -u nullglob
+
     log "restoring checkpoint"
     ( cd "$STATE_DIR" && cat state.tar.zst.part-?? ) \
         | sudo tar -C "$ROOT" -I 'zstd -d --long=31' -xf -
-    sudo chown -R "$(id -u):$(id -g)" "$ROOT/out" 2>/dev/null || true
+
+    # The container builds as root, so out/ and every state_extra path come back
+    # owned by root. Later steps (fix-vendor-makefiles.py, the next build) run as
+    # the runner user and must be able to write into them.
+    read -r -a PATHS <<< "$(state_paths)"
+    sudo chown -R "$(id -u):$(id -g)" "${PATHS[@]/#/$ROOT/}" 2>/dev/null || true
     log "restored out/: $(du -sh "$ROOT/out" 2>/dev/null | cut -f1)"
     # The parts are no longer needed; freeing them before the build starts keeps
     # the peak disk usage of a mustang chunk inside the 145 GB volume.

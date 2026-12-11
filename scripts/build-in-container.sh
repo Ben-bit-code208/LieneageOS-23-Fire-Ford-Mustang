@@ -67,5 +67,11 @@ case "$rc" in
     ;;
 esac
 
+PRODUCT_OUT=$(tgt .product_out)
+if [[ "$outcome" == complete && ! -d "$ROOT/out/target/product/$PRODUCT_OUT" ]]; then
+    warn "the build reported success but produced no out/target/product/$PRODUCT_OUT"
+    outcome=failed
+fi
+
 echo "outcome=$outcome" >> "${GITHUB_OUTPUT:-/dev/null}"
 echo "rc=$rc" >> "${GITHUB_OUTPUT:-/dev/null}"
