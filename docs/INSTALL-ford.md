@@ -41,6 +41,10 @@
   branch with a complete public device stack (see `BUILD-PLAN.md` §1).
 * Everything the device tree supports was written for Android 7.1; do not
   expect Android 11+ behaviour (scoped storage, new HALs) on this build.
+* The three committed Widevine L3 blobs do not match the SHA1 pins in the
+  device tree's `proprietary-files.txt`. They are copied into the image
+  regardless, so DRM-protected playback (Netflix, Play Movies) is untested and
+  may fail even though the ROM boots.
 
 ## Checksums
 

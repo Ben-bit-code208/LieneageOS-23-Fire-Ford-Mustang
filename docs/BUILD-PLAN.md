@@ -213,8 +213,23 @@ which reads the same `shallow_projects` array in `targets/<device>.json` that
 | `vendor/amazon/ford` | `cm14-mt8127/vendor_amazon_ford` | `80afcfc1dd7a68e503762e7e9d21dc6a9cc106c6` |
 | `vendor/amazon/mt8127-common` | `cm14-mt8127/vendor_amazon_mt8127-common` | `b0fb3e39a564f3d51a395103184fa9cbccfa7675` |
 
-Blob coverage: `proprietary-files.txt` lists 211 required blobs; the two vendor
-repositories contain 210 of them as real files.
+Blob coverage: the two `proprietary-files.txt` files list 212 required entries
+(16 in `ford`, 196 in `mt8127-common`; three MediaTek OMX libraries are listed
+twice inside the common file, so there are 209 distinct paths). All of them
+exist as real files in the two pinned vendor repositories, and an audit that
+resolves every `PRODUCT_COPY_FILES` source and every `LOCAL_SRC_FILES` module
+against those trees finds **no dangling references** - the failure mode that
+had to be pruned for `mustang` does not exist here.
+
+One caveat that is not a build problem: three Widevine blobs
+(`vendor/lib/libwvdrm_L3.so`, `vendor/lib/libWVStreamControlAPI_L3.so`,
+`vendor/lib/mediadrm/libwvdrmengine.so`) carry `|sha1` pins in
+`proprietary-files.txt` that the committed files do **not** match. Nothing
+verifies those hashes at build time (they are only checked by
+`extract-files.sh`, which this target does not run), and the files are copied
+verbatim, so the build is unaffected - but the committed blobs are not the ones
+the device tree was written against, which makes DRM playback a runtime unknown
+listed in `INSTALL-ford.md`.
 
 ### `mustang` — LineageOS 18.1
 

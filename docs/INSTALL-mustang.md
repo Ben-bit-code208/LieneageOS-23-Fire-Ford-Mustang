@@ -24,9 +24,10 @@
    ```bash
    adb sideload lineage-18.1-*-UNOFFICIAL-mustang.zip
    ```
-4. **Flash GApps** (Android 11, `arm`; required after every ROM flash if you
-   want Google services) — re-enter sideload mode and flash e.g.
-   MindTheGapps 11.0 `arm`.
+4. **Flash GApps** (Android 11, **`arm64`**; required after every ROM flash if
+   you want Google services) - re-enter sideload mode and flash e.g.
+   MindTheGapps 11.0.0 `arm64`. This device builds 64-bit userspace
+   (`TARGET_ARCH := arm64`), so the 32-bit `arm` package is the wrong one.
 5. **Reboot system.** First boot takes several minutes.
 
 ## Known issues of the device port (from the port author, not from this pipeline)
