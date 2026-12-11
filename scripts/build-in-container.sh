@@ -17,6 +17,8 @@ TAG=$(tgt .container_tag)
 JOBS=$(tgt .jobs)
 LUNCH=$(tgt .lunch)
 DOCKERFILE="$WORKSPACE/$(tgt .container)"
+BUILD_SCRIPT="$WORKSPACE/.ci/run-build.sh"
+[[ -f "$BUILD_SCRIPT" ]] || die "missing build entry point: $BUILD_SCRIPT"
 
 log "building container image $TAG from ${DOCKERFILE#"$WORKSPACE"/}"
 docker build -q -t "$TAG" -f "$DOCKERFILE" "$WORKSPACE/.ci" >/dev/null \
@@ -27,17 +29,22 @@ log "image size: $((size / 1024 / 1024)) MiB"
 
 log "starting build: lunch=$LUNCH jobs=$JOBS budget=${BUDGET_MIN}min"
 set +e
+# The container gets the workspace path explicitly: without -e the outer
+# WORKSPACE is not visible inside it, which is exactly how run 48621548494
+# turned the entry point into "/.ci/run-build.sh" and died with rc=127.
 docker run --rm \
     -v "$ROOT:$ROOT" \
     -v "$WORKSPACE:$WORKSPACE" \
     -w "$ROOT" \
     --user 0:0 \
+    -e "WORKSPACE=$WORKSPACE" \
+    -e "BUILD_SCRIPT=$BUILD_SCRIPT" \
     -e "LUNCH=$LUNCH" \
     -e "JOBS=$JOBS" \
     -e "ALLOW_MISSING=$(tgt .allow_missing_dependencies)" \
     -e "BUDGET_SEC=$BUDGET_SEC" \
     "$TAG" \
-    /bin/bash -c 'timeout -k 120 -s INT "$BUDGET_SEC" /bin/bash "$WORKSPACE"/.ci/run-build.sh'
+    /bin/bash -c '[ -f "$BUILD_SCRIPT" ] || { echo "entry point not mounted: $BUILD_SCRIPT"; exit 2; }; exec timeout -k 120 -s INT "$BUDGET_SEC" /bin/bash "$BUILD_SCRIPT"'
 rc=$?
 set -e
 

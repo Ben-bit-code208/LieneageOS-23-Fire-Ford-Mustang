@@ -62,6 +62,9 @@ jobs:
       - name: Fetch pinned device projects (depth 1)
         run: bash scripts/fetch-projects.sh
 
+      - name: Apply device patches
+        run: bash scripts/apply-patches.sh
+
       - name: Ensure lunch product resolves
         run: bash scripts/ensure-product.sh
 
@@ -105,13 +108,13 @@ jobs:
           if-no-files-found: error
 
       - name: Snapshot build state
-        if: steps.rom.outputs.built != 'true'
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         run: bash scripts/state.sh save
 
       # One artifact per part. Artifact names are fixed so that a later chunk
       # can overwrite them (overwrite: true) instead of accumulating storage.
       - name: Upload state part 01
-        if: steps.rom.outputs.built != 'true'
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-$DEVICE-part-01
@@ -126,7 +129,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 02
-        if: steps.rom.outputs.built != 'true'
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-$DEVICE-part-02
@@ -137,7 +140,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 03
-        if: steps.rom.outputs.built != 'true'
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-$DEVICE-part-03
@@ -148,7 +151,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 04
-        if: steps.rom.outputs.built != 'true'
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-$DEVICE-part-04
@@ -159,7 +162,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 05
-        if: steps.rom.outputs.built != 'true'
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-$DEVICE-part-05
@@ -170,7 +173,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 06
-        if: steps.rom.outputs.built != 'true'
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-$DEVICE-part-06
@@ -181,7 +184,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 07
-        if: steps.rom.outputs.built != 'true'
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-$DEVICE-part-07
@@ -192,7 +195,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 08
-        if: steps.rom.outputs.built != 'true'
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-$DEVICE-part-08
@@ -203,7 +206,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 09
-        if: steps.rom.outputs.built != 'true'
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-$DEVICE-part-09
@@ -214,7 +217,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 10
-        if: steps.rom.outputs.built != 'true'
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-$DEVICE-part-10
@@ -225,7 +228,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 11
-        if: steps.rom.outputs.built != 'true'
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-$DEVICE-part-11
@@ -236,7 +239,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 12
-        if: steps.rom.outputs.built != 'true'
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-$DEVICE-part-12
@@ -247,7 +250,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Fail the job if the build failed
-        if: steps.build.outputs.outcome == 'failed'
+        if: ${{ !cancelled() && steps.build.outputs.outcome == 'failed' }}
         run: |
           echo "::error::build failed in chunk ${{ inputs.chunk }}; state was snapshotted for inspection"
           exit 1

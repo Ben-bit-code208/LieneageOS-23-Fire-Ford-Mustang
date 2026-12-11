@@ -23,6 +23,8 @@ endgroup() { printf '::endgroup::\n'; }
 tgt() { jq -r "$1" "$TARGET_JSON"; }
 
 disk_report() {
-    log "disk: $(df -h "$ROOT" 2>/dev/null | awk 'NR==2{print $2" total, "$3" used, "$4" free"}')"
+    local path="$ROOT"
+    [[ -d "$path" ]] || path="/"
+    log "disk: $(df -h "$path" 2>/dev/null | awk 'NR==2{print $2" total, "$3" used, "$4" free"}')"
     df -h / | sed -n '1,3p'
 }

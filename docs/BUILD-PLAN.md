@@ -166,12 +166,16 @@ Per chunk (`.github/workflows/_chunk.yml`):
 3. `repo init` + `repo sync` upstream only (4–8 min, 30–78 GB)
 4. fetch the pinned device projects with `git fetch --depth 1` (seconds to a
    minute; never their history)
-5. reset source mtimes to a fixed epoch
-6. restore `out/` from the `out-<device>-part-*` artifacts if they exist
-7. generate `vendor/amazon/mustang` from the device dump (mustang only)
-8. run `mka bacon` under a wall-clock budget inside the container
-9. if a flashable zip exists → upload it as `rom-<device>`
-   else → zstd-tar `out/` (+`vendor/amazon`) and upload `out-<device>-part-NN`
+5. apply the device tree's own patches (`frameworks/av` for `ford`: MediaTek
+   colour format, camera support, microphone fix; verified to apply cleanly to
+   the current `cm-14.1` tip, commit `9988512`)
+6. reset source mtimes to a fixed epoch (after patching, so patched files are
+   not newer than the restored objects)
+7. restore `out/` from the `out-<device>-part-*` artifacts if they exist
+8. generate `vendor/amazon/mustang` from the device dump (mustang only)
+9. run `mka bacon` under a wall-clock budget inside the container
+10. if a flashable zip exists → upload it as `rom-<device>`
+    else → zstd-tar `out/` (+`vendor/amazon`) and upload `out-<device>-part-NN`
 
 Budget arithmetic: `chunk_minutes` is per-device data in `targets/<device>.json`
 (260 min), so 4 chunks give ~17.3 h of compile time; the job itself is capped
@@ -295,6 +299,8 @@ chain stops, the checkpoint is kept for inspection and nothing is published.
 | run 48616835216 failed in 62 s, `chunk-1` never started ("Unexpected value '260' / evaluate reusable workflow inputs") | a `number` input was passed as `${{ inputs.chunk_minutes \|\| 260 }}` from the dispatch form | the input was removed; the budget is read from `targets/<device>.json` |
 | run 48617397617 sat in "Sync LineageOS source" for 10+ min after the checkout already covered 500k files, and had to be cancelled | the pinned projects were added as a `repo` local manifest; `repo` cannot shallow-fetch a SHA, so it started downloading the 669 GB/169 GB fork histories | the local manifests were replaced by `shallow_projects` + `git fetch --depth 1 <sha>` (`scripts/fetch-projects.sh`) |
 | run 48620048485 was still cloning after 10 min (measured depth-1 sync: 4m11s) | `ford` was configured with `shallow: false`, which downloads full AOSP 7.1 histories | both targets now use `repo init --depth=1`, and `sync-source.sh` refuses to continue below 35 GB free instead of failing mid-build |
+| run 48621548494 failed in the build step with `/bin/bash: /.ci/run-build.sh: No such file or directory` (rc=127) | `docker run` does not forward the host environment, so `$WORKSPACE` was empty inside the container | the workspace path is passed with `-e WORKSPACE=...`, the entry point is checked before `timeout` runs, and a missing file now exits 2 with an explicit message |
+| after that failure the snapshot step was skipped and the job reported "refusing to snapshot an incomplete tree" | GitHub applies an implicit `success()` to `if:` conditions that contain no status function, so every `if: steps.rom.outputs.built != 'true'` step was skipped once an earlier step failed | all snapshot/upload/fail steps use `!cancelled() && ...`, and `state.sh save` treats a missing `out/` as "nothing to checkpoint" instead of a second error |
 
 ---
 

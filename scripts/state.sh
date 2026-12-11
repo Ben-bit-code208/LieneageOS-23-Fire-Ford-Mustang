@@ -29,6 +29,13 @@ state_paths() {
 
 case "$ACTION" in
 save)
+    # A build that failed before creating out/ has nothing to checkpoint; the
+    # job still fails through its own error step, but the snapshot step must not
+    # add a second, misleading failure.
+    if [[ ! -d "$ROOT/out" ]]; then
+        warn "no out/ directory: the build did not get far enough to produce state"
+        exit 0
+    fi
     mkdir -p "$STATE_DIR"
     rm -f "$STATE_DIR"/state.tar.zst.part-* "$STATE_DIR"/SHA256SUMS
     read -r -a PATHS <<< "$(state_paths)"

@@ -45,5 +45,11 @@
   "vendor_from_dump": null,
   "state_extra": [],
   "release_notes": "LineageOS 14.1 (Android 7.1.2) for the 2015 Fire 7. This is the newest LineageOS branch for which a complete public device/kernel/vendor stack exists for the 32-bit MT8127.",
-  "shallow": true
+  "shallow": true,
+  "patches": [
+    {
+      "repo": "frameworks/av",
+      "dir": "device/amazon/mt8127-common/patches/frameworks/av"
+    }
+  ]
 }
