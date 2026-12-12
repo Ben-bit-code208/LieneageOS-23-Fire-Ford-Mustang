@@ -71,6 +71,16 @@ gh workflow run build.yml -f device=mustang
 Outputs land in the run's artifacts and in a release tagged
 `<device>-<YYYYMMDD>-<run number>`.
 
+Every job also uploads its logs as an artifact, even when it fails:
+`logs-preflight-<device>-attempt-<n>`, `logs-<device>-chunk-<n>-attempt-<n>`
+(plus an `-after-build` copy taken before the checkpoint upload, so a
+snapshot timeout cannot lose the build log) and
+`logs-publish-<device>-attempt-<n>`. A chunk log bundle contains one log per
+step, the full container build log (`build.log`), the Docker image build log,
+the vendor extraction log, Jack server logs and a `diagnostics/` folder with
+disk/memory state, known Android/Soong/Ninja logs and the last error lines of
+the build. Log artifacts are kept for 14 days.
+
 Install instructions: [`docs/INSTALL-ford.md`](docs/INSTALL-ford.md),
 [`docs/INSTALL-mustang.md`](docs/INSTALL-mustang.md).
 
