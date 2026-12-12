@@ -15,6 +15,19 @@ export USE_CCACHE=0
 export USER="${USER:-root}"
 export LOGNAME="${LOGNAME:-$USER}"
 
+# The container is removed after the build, so anything that only lives in
+# $HOME (above all the Jack server logs) would be lost. $LOG_DIR is inside
+# the mounted workspace and is uploaded as part of the logs-* artifact.
+LOG_DIR="${LOG_DIR:-/tmp/logs}"
+mkdir -p "$LOG_DIR" 2>/dev/null || true
+copy_container_logs() {
+    if [ -d "$HOME/.jack-server/logs" ]; then
+        mkdir -p "$LOG_DIR/jack-server-logs" 2>/dev/null || true
+        cp -r "$HOME/.jack-server/logs/." "$LOG_DIR/jack-server-logs/" 2>/dev/null || true
+    fi
+}
+trap copy_container_logs EXIT
+
 echo "== container =="
 # shellcheck disable=SC1091
 . /etc/os-release && echo "$PRETTY_NAME"

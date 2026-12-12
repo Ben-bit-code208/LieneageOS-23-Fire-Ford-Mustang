@@ -4,6 +4,10 @@ name: build
 # runners. Each chunk is one job of at most ~4.3 h of compiling plus ~1 h of
 # syncing/uploading; the out/ tree is carried between chunks as workflow
 # artifacts. See docs/BUILD-PLAN.md.
+#
+# Every job uploads its logs as an artifact (logs-preflight-*,
+# logs-<device>-chunk-<n>-*, logs-publish-*) so a failure can be debugged
+# from the run page without scrolling through step output.
 
 on:
   workflow_dispatch:
@@ -32,27 +36,48 @@ jobs:
     timeout-minutes: 15
     env:
       DEVICE: ${{ inputs.device || 'ford' }}
+      LOG_DIR: ${{ github.workspace }}/logs
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
 
+      - name: Prepare log directory
+        run: mkdir -p "$LOG_DIR"
+
       - name: Verify pinned sources resolve
-        run: bash scripts/verify-targets.sh
+        run: |
+          set -o pipefail
+          bash scripts/verify-targets.sh 2>&1 | tee "$LOG_DIR/verify-targets.log"
 
       - name: Summarise target
         run: |
-          jq . "targets/$DEVICE.json"
+          set -o pipefail
           {
-            echo "### Preflight OK: $(jq -r .name "targets/$DEVICE.json")"
-            echo ""
-            echo '```json'
             jq . "targets/$DEVICE.json"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+            {
+              echo "### Preflight OK: $(jq -r .name "targets/$DEVICE.json")"
+              echo ""
+              echo '```json'
+              jq . "targets/$DEVICE.json"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          } 2>&1 | tee "$LOG_DIR/target.log"
+
+      - name: Upload preflight logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-preflight-${{ inputs.device || 'ford' }}-attempt-${{ github.run_attempt }}
+          path: logs/
+          retention-days: 14
+          if-no-files-found: warn
+          overwrite: true
 
   # 4 chunks x 260 min of compile time = 17.3 h, which covers a cold
-  # LineageOS 18.1 build on 4 vCPUs. A chunk whose predecessor failed is not
-  # started (implicit success() on `needs`), which is the kill criterion.
+  # LineageOS 18.1 build on 4 vCPUs. A chunk whose predecessor failed or was
+  # skipped is not started; a chunk that already produced the ROM stops the
+  # chain. The explicit result check makes that independent of the implicit
+  # success() GitHub adds to job conditions.
   chunk-1:
     needs: preflight
     uses: ./.github/workflows/_chunk.yml
@@ -62,7 +87,7 @@ jobs:
 
   chunk-2:
     needs: chunk-1
-    if: needs.chunk-1.outputs.built != 'true'
+    if: ${{ !cancelled() && needs.chunk-1.result == 'success' && needs.chunk-1.outputs.built != 'true' }}
     uses: ./.github/workflows/_chunk.yml
     with:
       device: ${{ inputs.device || 'ford' }}
@@ -70,7 +95,7 @@ jobs:
 
   chunk-3:
     needs: chunk-2
-    if: needs.chunk-2.outputs.built != 'true'
+    if: ${{ !cancelled() && needs.chunk-2.result == 'success' && needs.chunk-2.outputs.built != 'true' }}
     uses: ./.github/workflows/_chunk.yml
     with:
       device: ${{ inputs.device || 'ford' }}
@@ -78,11 +103,34 @@ jobs:
 
   chunk-4:
     needs: chunk-3
-    if: needs.chunk-3.outputs.built != 'true'
+    if: ${{ !cancelled() && needs.chunk-3.result == 'success' && needs.chunk-3.outputs.built != 'true' }}
     uses: ./.github/workflows/_chunk.yml
     with:
       device: ${{ inputs.device || 'ford' }}
       chunk: 4
+
+  # Without this job, four chunks that each merely ran out of compile budget
+  # would leave publish/cleanup skipped and the whole run green, even though
+  # no ROM exists. Exhausting the chain is a failure and must look like one.
+  fail-if-no-rom:
+    needs: chunk-4
+    if: ${{ always() && needs.chunk-4.result == 'success' && needs.chunk-4.outputs.built != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      DEVICE: ${{ inputs.device || 'ford' }}
+    steps:
+      - name: Report exhausted chunk chain
+        run: |
+          {
+            echo "## No ROM produced"
+            echo ""
+            echo "All four chunks for \`$DEVICE\` finished without producing a flashable ROM."
+            echo "The checkpoint artifacts and the \`logs-$DEVICE-chunk-*\` artifacts of this run are kept for debugging."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::all four chunks finished without producing a ROM for $DEVICE; see the logs-$DEVICE-chunk-* artifacts"
+          exit 1
 
   publish:
     needs: [chunk-1, chunk-2, chunk-3, chunk-4]
@@ -91,9 +139,13 @@ jobs:
     timeout-minutes: 30
     env:
       DEVICE: ${{ inputs.device || 'ford' }}
+      LOG_DIR: ${{ github.workspace }}/logs
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Prepare log directory
+        run: mkdir -p "$LOG_DIR"
 
       - name: Download ROM
         uses: actions/download-artifact@v8
@@ -103,34 +155,53 @@ jobs:
 
       - name: Verify checksums
         run: |
-          cd release
-          ls -l
-          sha256sum -c SHA256SUMS
+          set -o pipefail
+          {
+            cd release
+            ls -l
+            sha256sum -c SHA256SUMS
+          } 2>&1 | tee "$LOG_DIR/verify-checksums.log"
 
       - name: Publish release
         if: ${{ inputs.publish_release || github.event_name != 'workflow_dispatch' }}
         run: |
-          TAG="${DEVICE}-$(date +%Y%m%d)-${GITHUB_RUN_NUMBER}"
-          NOTES=$(jq -r .release_notes "targets/$DEVICE.json")
-          gh release create "$TAG" release/* \
-            --title "$(jq -r .name "targets/$DEVICE.json") - $TAG" \
-            --notes "$NOTES"$'\n\n'"Built on $(date -u +%Y-%m-%dT%H:%M:%SZ) from $(jq -r .lineage_branch "targets/$DEVICE.json") with [workflow run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})."
-          echo "### Release published: $TAG" >> "$GITHUB_STEP_SUMMARY"
+          set -o pipefail
+          {
+            TAG="${DEVICE}-$(date +%Y%m%d)-${GITHUB_RUN_NUMBER}"
+            NOTES=$(jq -r .release_notes "targets/$DEVICE.json")
+            gh release create "$TAG" release/* \
+              --title "$(jq -r .name "targets/$DEVICE.json") - $TAG" \
+              --notes "$NOTES"$'\n\n'"Built on $(date -u +%Y-%m-%dT%H:%M:%SZ) from $(jq -r .lineage_branch "targets/$DEVICE.json") with [workflow run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})."
+            echo "### Release published: $TAG" >> "$GITHUB_STEP_SUMMARY"
+          } 2>&1 | tee "$LOG_DIR/publish-release.log"
 
       - name: Summary
+        if: always()
         run: |
+          mkdir -p "$LOG_DIR"
           {
             echo "## $(jq -r .name "targets/$DEVICE.json")"
             echo ""
             echo '```'
-            cat release/SHA256SUMS
+            cat release/SHA256SUMS 2>/dev/null || echo "no SHA256SUMS (ROM download or verification failed)"
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee "$LOG_DIR/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload publish logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-publish-${{ inputs.device || 'ford' }}-attempt-${{ github.run_attempt }}
+          path: logs/
+          retention-days: 14
+          if-no-files-found: warn
+          overwrite: true
 
   cleanup:
     needs: [chunk-1, chunk-2, chunk-3, chunk-4]
     # Only drop the checkpoints once a ROM exists: after a failure they are the
     # only artefact for debugging and expire by themselves after 1 day.
+    # Log artifacts are deliberately not deleted here.
     if: always() && (needs.chunk-1.outputs.built == 'true' || needs.chunk-2.outputs.built == 'true' || needs.chunk-3.outputs.built == 'true' || needs.chunk-4.outputs.built == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 10

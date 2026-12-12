@@ -8,8 +8,14 @@ name: chunk
 # Exit behaviour:
 #   success + built=true   -> ROM uploaded as rom-<device>, chain stops
 #   success + built=false  -> checkpoint uploaded, next chunk continues
-#   failure                -> checkpoint still uploaded, job fails, chain stops
-#                             (the checkpoint is kept for inspection)
+#   failure                -> checkpoint still uploaded when the build itself
+#                             ran, job fails, chain stops
+#
+# Debugging:
+#   Every step's output is also written to $LOG_DIR. The directory is uploaded
+#   as logs-<device>-chunk-<n>-attempt-<attempt> even when a step fails, and
+#   once more right after the build/collect phase (suffix -after-build) so a
+#   later snapshot/upload timeout cannot take the build log with it.
 
 on:
   workflow_call:
@@ -39,41 +45,76 @@ jobs:
       DEVICE: ${{ inputs.device }}
       ROOT: /home/runner/android
       STATE_DIR: /home/runner/state
+      LOG_DIR: ${{ github.workspace }}/logs
       GH_TOKEN: ${{ github.token }}
       GITHUB_REPOSITORY: ${{ github.repository }}
       GITHUB_RUN_ID: ${{ github.run_id }}
     steps:
       - uses: actions/checkout@v7
 
+      - name: Prepare log directory
+        run: |
+          mkdir -p "$LOG_DIR"
+          {
+            echo "device=$DEVICE"
+            echo "chunk=${{ inputs.chunk }}"
+            echo "run_id=$GITHUB_RUN_ID"
+            echo "run_attempt=${{ github.run_attempt }}"
+            echo "sha=${{ github.sha }}"
+            echo "ref=${{ github.ref }}"
+            echo "runner_os=${{ runner.os }}"
+            echo "started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > "$LOG_DIR/context.txt"
+          cat "$LOG_DIR/context.txt"
+
       - name: Show target
         run: |
-          jq . "targets/$DEVICE.json"
-          echo "chunk ${{ inputs.chunk }}, compile budget $(jq -r .chunk_minutes "targets/$DEVICE.json") min"
+          set -o pipefail
+          {
+            jq . "targets/$DEVICE.json"
+            echo "chunk ${{ inputs.chunk }}, compile budget $(jq -r .chunk_minutes "targets/$DEVICE.json") min"
+          } 2>&1 | tee "$LOG_DIR/01-target.log"
 
       - name: Verify pinned sources resolve
-        run: bash scripts/verify-targets.sh
+        run: |
+          set -o pipefail
+          bash scripts/verify-targets.sh 2>&1 | tee "$LOG_DIR/02-verify-targets.log"
 
       - name: Reclaim runner disk
-        run: bash scripts/prune-runner.sh
+        run: |
+          set -o pipefail
+          bash scripts/prune-runner.sh 2>&1 | tee "$LOG_DIR/03-prune-runner.log"
 
       - name: Sync upstream LineageOS source
-        run: bash scripts/sync-source.sh
+        run: |
+          set -o pipefail
+          bash scripts/sync-source.sh 2>&1 | tee "$LOG_DIR/04-sync-source.log"
 
       - name: Fetch pinned device projects (depth 1)
-        run: bash scripts/fetch-projects.sh
+        run: |
+          set -o pipefail
+          bash scripts/fetch-projects.sh 2>&1 | tee "$LOG_DIR/05-fetch-projects.log"
 
       - name: Apply device patches
-        run: bash scripts/apply-patches.sh
+        run: |
+          set -o pipefail
+          bash scripts/apply-patches.sh 2>&1 | tee "$LOG_DIR/06-apply-patches.log"
 
       - name: Ensure lunch product resolves
-        run: bash scripts/ensure-product.sh
+        run: |
+          set -o pipefail
+          bash scripts/ensure-product.sh 2>&1 | tee "$LOG_DIR/07-ensure-product.log"
 
       - name: Normalise source mtimes
-        run: bash scripts/normalize-mtimes.sh
+        run: |
+          set -o pipefail
+          bash scripts/normalize-mtimes.sh 2>&1 | tee "$LOG_DIR/08-normalize-mtimes.log"
 
       - name: Look for a checkpoint of this run
         id: ckpt
-        run: bash scripts/artifact-exists.sh "out-$DEVICE-part-"
+        run: |
+          set -o pipefail
+          bash scripts/artifact-exists.sh "out-$DEVICE-part-" 2>&1 | tee "$LOG_DIR/09-checkpoint-lookup.log"
 
       - name: Download checkpoint
         if: steps.ckpt.outputs.exists == 'true'
@@ -85,18 +126,46 @@ jobs:
 
       - name: Restore checkpoint
         if: steps.ckpt.outputs.exists == 'true'
-        run: bash scripts/state.sh restore
+        run: |
+          set -o pipefail
+          bash scripts/state.sh restore 2>&1 | tee "$LOG_DIR/10-restore-checkpoint.log"
 
       - name: Generate vendor tree from dump
-        run: bash scripts/prepare-vendor.sh
+        run: |
+          set -o pipefail
+          bash scripts/prepare-vendor.sh 2>&1 | tee "$LOG_DIR/11-prepare-vendor.log"
 
+      # build-in-container.sh tees the container output to $LOG_DIR/build.log
+      # itself (and the Docker image build to docker-build.log), so this step
+      # must not tee a second copy of a potentially very large log.
       - name: Build
         id: build
         run: bash scripts/build-in-container.sh
 
       - name: Collect flashable outputs
         id: rom
-        run: bash scripts/collect-rom.sh
+        env:
+          BUILD_OUTCOME: ${{ steps.build.outputs.outcome }}
+        run: |
+          set -o pipefail
+          bash scripts/collect-rom.sh 2>&1 | tee "$LOG_DIR/12-collect-rom.log"
+
+      - name: Collect diagnostic logs
+        if: always()
+        run: bash scripts/collect-logs.sh || true
+
+      # First log upload, before the potentially long snapshot/state upload:
+      # if the job is cancelled or times out during those, the build log is
+      # already safe in an artifact.
+      - name: Upload logs after build
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-${{ inputs.device }}-chunk-${{ inputs.chunk }}-attempt-${{ github.run_attempt }}-after-build
+          path: logs/
+          retention-days: 14
+          if-no-files-found: warn
+          overwrite: true
 
       - name: Upload ROM
         if: steps.rom.outputs.built == 'true'
@@ -106,15 +175,24 @@ jobs:
           path: release/
           retention-days: 7
           if-no-files-found: error
+          overwrite: true
 
+      # Only snapshot when the build actually ran. Snapshotting after a setup
+      # failure would either re-upload the checkpoint that was just restored
+      # or leave a stale checkpoint behind for the next chunk to restore.
       - name: Snapshot build state
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
-        run: bash scripts/state.sh save
+        id: snapshot
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' && (steps.build.outputs.outcome == 'timeout' || steps.build.outputs.outcome == 'failed' || steps.build.outputs.outcome == 'setup-failed' || steps.build.outputs.outcome == 'complete') }}
+        run: |
+          set -o pipefail
+          bash scripts/state.sh save 2>&1 | tee "$LOG_DIR/13-snapshot-state.log"
 
       # One artifact per part. Artifact names are fixed so that a later chunk
       # can overwrite them (overwrite: true) instead of accumulating storage.
+      # Parts are uploaded only after a successful snapshot that really wrote
+      # a checkpoint; uploading a partial set would corrupt the next chunk.
       - name: Upload state part 01
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-${{ inputs.device }}-part-01
@@ -126,10 +204,10 @@ jobs:
           retention-days: 1
           overwrite: true
           compression-level: 0
-          if-no-files-found: ignore
+          if-no-files-found: error
 
       - name: Upload state part 02
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-${{ inputs.device }}-part-02
@@ -140,7 +218,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 03
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-${{ inputs.device }}-part-03
@@ -151,7 +229,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 04
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-${{ inputs.device }}-part-04
@@ -162,7 +240,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 05
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-${{ inputs.device }}-part-05
@@ -173,7 +251,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 06
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-${{ inputs.device }}-part-06
@@ -184,7 +262,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 07
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-${{ inputs.device }}-part-07
@@ -195,7 +273,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 08
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-${{ inputs.device }}-part-08
@@ -206,7 +284,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 09
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-${{ inputs.device }}-part-09
@@ -217,7 +295,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 10
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-${{ inputs.device }}-part-10
@@ -228,7 +306,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 11
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-${{ inputs.device }}-part-11
@@ -239,7 +317,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload state part 12
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: out-${{ inputs.device }}-part-12
@@ -249,22 +327,53 @@ jobs:
           compression-level: 0
           if-no-files-found: ignore
 
-      - name: Fail the job if the build failed
-        if: ${{ !cancelled() && steps.build.outputs.outcome == 'failed' }}
-        run: |
-          echo "::error::build failed in chunk ${{ inputs.chunk }}; state was snapshotted for inspection"
-          exit 1
+      - name: Collect diagnostic logs (final)
+        if: always()
+        run: bash scripts/collect-logs.sh || true
 
       - name: Summary
         if: always()
+        env:
+          BUILD_OUTCOME: ${{ steps.build.outputs.outcome }}
+          BUILD_RC: ${{ steps.build.outputs.rc }}
+          ROM_BUILT: ${{ steps.rom.outputs.built }}
+          CHECKPOINT_RESTORED: ${{ steps.ckpt.outputs.exists }}
+          CHECKPOINT_SAVED: ${{ steps.snapshot.outputs.checkpoint }}
         run: |
+          mkdir -p "$LOG_DIR"
           {
             echo "## $DEVICE - chunk ${{ inputs.chunk }}"
             echo ""
             echo "| item | value |"
             echo "|---|---|"
-            echo "| build outcome | \`${{ steps.build.outputs.outcome }}\` |"
-            echo "| ROM collected | \`${{ steps.rom.outputs.built }}\` |"
-            echo "| checkpoint restored | \`${{ steps.ckpt.outputs.exists }}\` |"
-            df -h / | tail -1
-          } >> "$GITHUB_STEP_SUMMARY"
+            echo "| build outcome | \`${BUILD_OUTCOME:-not run}\` (rc \`${BUILD_RC:-n/a}\`) |"
+            echo "| ROM collected | \`${ROM_BUILT:-false}\` |"
+            echo "| checkpoint restored | \`${CHECKPOINT_RESTORED:-unknown}\` |"
+            echo "| checkpoint saved | \`${CHECKPOINT_SAVED:-false}\` |"
+            echo "| logs artifact | \`logs-$DEVICE-chunk-${{ inputs.chunk }}-attempt-${{ github.run_attempt }}\` |"
+            echo ""
+            echo '```'
+            df -h / | tail -1 || true
+            echo '```'
+          } > "$LOG_DIR/summary.md"
+          cat "$LOG_DIR/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # Final log upload: includes the snapshot log, diagnostics and summary.
+      # always() so a failed build still produces a downloadable log bundle.
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-${{ inputs.device }}-chunk-${{ inputs.chunk }}-attempt-${{ github.run_attempt }}
+          path: logs/
+          retention-days: 14
+          if-no-files-found: warn
+          overwrite: true
+
+      - name: Fail the job if the build failed
+        if: ${{ !cancelled() && (steps.build.outputs.outcome == 'failed' || steps.build.outputs.outcome == 'setup-failed' || (steps.build.outputs.outcome == 'complete' && steps.rom.outputs.built != 'true')) }}
+        env:
+          BUILD_OUTCOME: ${{ steps.build.outputs.outcome }}
+        run: |
+          echo "::error::build outcome '$BUILD_OUTCOME' in chunk ${{ inputs.chunk }} without a ROM; see the logs-$DEVICE-chunk-${{ inputs.chunk }}-attempt-${{ github.run_attempt }} artifact"
+          exit 1
