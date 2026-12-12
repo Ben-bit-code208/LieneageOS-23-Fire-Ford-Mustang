@@ -32,3 +32,17 @@ RUN for p in lib32ncurses-dev lib32readline-dev lib32z1-dev liblz4-tool \
 # symlink in /usr/local/bin so it takes precedence over /usr/bin.
 RUN ln -sf /usr/bin/python2.7 /usr/local/bin/python \
     && python --version && javac -version && make --version | head -1
+
+# cm-14.1 builds Java with Jack, and Jack 4.8.ALPHA only speaks TLS 1.0/1.1.
+# openjdk-8 >= 8u292 (what focal ships) disables those protocols, so the Jack
+# server starts but every jack-admin connection dies with
+#   SSL error when connecting to the Jack server
+# and the build stops at ~41% (run 48846583089). Re-enable them in this
+# disposable build image. The case check fails the image build if the package
+# ever changes the property layout, instead of silently reintroducing the bug.
+RUN set -eu; \
+    f=/etc/java-8-openjdk/security/java.security; \
+    perl -0777 -i -p -e 's/(jdk\.tls\.disabledAlgorithms=.*?), TLSv1, TLSv1\.1/$1/g' "$f"; \
+    line=$(grep '^jdk\.tls\.disabledAlgorithms' "$f"); \
+    echo "$line"; \
+    case "$line" in *TLSv1*) echo "TLS 1.0/1.1 are still disabled in $f"; exit 1;; esac

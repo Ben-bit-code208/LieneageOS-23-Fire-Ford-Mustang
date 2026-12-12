@@ -300,9 +300,9 @@ unconditionally, and `BoardConfigVendor.mk`.
 
 | Risk | Impact | Mitigation / kill criterion |
 |---|---|---|
-| `ford`: Jack server (cm-14.1 compiles with Jack) fails in the container | build stops early | jack server is pre-started with fixed VM arguments; if it cannot run, per-module Jack is not optional → report as blocked, don't fake a zip |
+| `ford`: Jack server (cm-14.1 compiles with Jack) fails in the container | build stops early | openjdk-8 >= 8u292 disables TLS 1.0/1.1, which Jack 4.8.ALPHA still needs; the Dockerfile re-enables them and `run-build.sh` probes `server-stat` before `mka`, so a broken handshake fails in seconds instead of at 41% |
 | `ford`: host tools of AOSP 7.1 do not compile with the Ubuntu 20.04 host gcc | build stops in `out/host` | the failing module is named in the log; fix in the pinned Dockerfile, not in the source tree |
-| either: `out/` grows past the 8-part checkpoint limit (14.8 GiB compressed) | checkpoint refused | `state.sh` fails loudly instead of truncating; raise the part count or prune `out/target/product/*/obj/KERNEL_OBJ` |
+| either: `out/` grows past the 12-part checkpoint limit (22.8 GiB compressed) | checkpoint refused | `state.sh` fails loudly instead of truncating; raise the part count or prune `out/target/product/*/obj/KERNEL_OBJ` |
 | `mustang`: `out/` (arm64+arm) does not fit next to the 59 GB tree | disk full ("No space left on device") | `prune_repo: true` removes `.repo` after sync (frees 20 GB); checkpoints live in the same volume but are deleted right after restore |
 | `mustang`: dump extraction misses a required blob | build error naming the file | add the file from the vendor repo / mark it optional with a documented reason |
 | `mustang`: known hardware bug (microphone, battery-lifetime service) | ROM builds but feature is broken | documented in `docs/INSTALL-mustang.md`; not a build failure |
@@ -320,6 +320,8 @@ chain stops, the checkpoint is kept for inspection and nothing is published.
 | run 48620048485 was still cloning after 10 min (measured depth-1 sync: 4m11s) | `ford` was configured with `shallow: false`, which downloads full AOSP 7.1 histories | both targets now use `repo init --depth=1`, and `sync-source.sh` refuses to continue below 35 GB free instead of failing mid-build |
 | run 48621548494 failed in the build step with `/bin/bash: /.ci/run-build.sh: No such file or directory` (rc=127) | `docker run` does not forward the host environment, so `$WORKSPACE` was empty inside the container | the workspace path is passed with `-e WORKSPACE=...`, the entry point is checked before `timeout` runs, and a missing file now exits 2 with an explicit message |
 | after that failure the snapshot step was skipped and the job reported "refusing to snapshot an incomplete tree" | GitHub applies an implicit `success()` to `if:` conditions that contain no status function, so every `if: steps.rom.outputs.built != 'true'` step was skipped once an earlier step failed | all snapshot/upload/fail steps use `!cancelled() && ...`, and `state.sh save` treats a missing `out/` as "nothing to checkpoint" instead of a second error |
+| run 48846583089: `chunk-1` built for 49 min, reached 41%, then died at `Ensure Jack server is installed and started` with `SSL error when connecting to the Jack server` (job `150200686505`; `mka` exit 2) | cm-14.1 defaults to `ANDROID_COMPILE_WITH_JACK := true`; openjdk-8 8u292+ disables TLS 1.0/1.1 in `jdk.tls.disabledAlgorithms`, and Jack 4.8.ALPHA only serves TLS 1.0/1.1 | `.ci/Dockerfile.ford` removes `TLSv1, TLSv1.1` from that property (verified against the real focal 8u442 `java.security`) and fails the image build if the property layout changes; `run-build.sh` now probes `server-stat` and dumps the Jack log before starting `mka` |
+| same run: checkpoint artifacts were named literally `out-$DEVICE-part-01`, so `artifact-exists.sh` (which asks for `out-ford-part-`) would have reported "no checkpoint" and `chunk-2` would have rebuilt from zero | `with:` values are not shell-expanded; `$DEVICE` only expands inside `run:` blocks | every `name:`/`pattern:` in both workflows now uses `${{ inputs.device }}`; the ROM artifact had the same latent bug (`rom-$DEVICE`) and was fixed too |
 
 ---
 
@@ -355,6 +357,15 @@ Verified by running it:
   `out/` and `state_extra` byte-for-byte, a part that is not listed in
   `SHA256SUMS` is refused, and restored root-owned paths are handed back to the
   runner user
+* the Jack TLS fix, with the same Jack 4.8.ALPHA jars on a JDK 8 that ships the
+  8u292+ policy: stock `jdk.tls.disabledAlgorithms` → `server-stat` exits 255
+  with `SSL error when connecting to the Jack server`; with `TLSv1, TLSv1.1`
+  removed → `server-stat` exits 0. The Dockerfile's `perl` edit was also run
+  against the real focal `openjdk-8-jre-headless` 8u442 package, not a copy
+* a real compile: run 48846583089 got through sync, pinned fetch, patches,
+  product generation, vendor generation and 49 min of `mka`, reaching
+  41% (13,772/33,229 ninja edges) with the kernel and host tools building,
+  before the Jack failure stopped it
 * the whole pipeline definition passes `actionlint` and all shell code passes
   `shellcheck -S warning`
 

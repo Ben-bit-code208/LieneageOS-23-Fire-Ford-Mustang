@@ -25,13 +25,20 @@ source build/envsetup.sh || exit 1
 lunch "$LUNCH" || exit 1
 
 # cm-14.1 compiles with Jack. It needs a fixed heap and a writable HOME
-# (/root inside the container), and starting it explicitly turns a slow
-# "server failed to start" into a clear early message.
+# (/root inside the container). start-server exits 0 even when the server is
+# unreachable, so probe it the same way the build does (curl + client
+# certificate) and fail now instead of ~40% into the build.
 if [ -x prebuilts/sdk/tools/jack-admin ]; then
     export JACK_SERVER_VM_ARGUMENTS="-Dfile.encoding=UTF-8 -XX:+TieredCompilation -Xmx4g"
     export ANDROID_JACK_VM_ARGS="$JACK_SERVER_VM_ARGUMENTS"
     echo "== starting jack server =="
-    prebuilts/sdk/tools/jack-admin start-server 2>&1 | tail -5 || echo "jack-admin start-server returned non-zero"
+    prebuilts/sdk/tools/jack-admin start-server 2>&1 | tail -5 || true
+    if ! prebuilts/sdk/tools/jack-admin server-stat >/dev/null 2>&1; then
+        echo "::error::jack server is not reachable; see $HOME/.jack-server/logs"
+        tail -50 "$HOME/.jack-server/logs/outputs.txt" 2>/dev/null || true
+        exit 1
+    fi
+    echo "jack server: reachable"
 fi
 
 echo "== mka bacon =="

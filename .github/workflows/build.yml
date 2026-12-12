@@ -98,7 +98,7 @@ jobs:
       - name: Download ROM
         uses: actions/download-artifact@v8
         with:
-          name: rom-$DEVICE
+          name: rom-${{ inputs.device || 'ford' }}
           path: release
 
       - name: Verify checksums

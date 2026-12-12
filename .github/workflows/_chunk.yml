@@ -79,7 +79,7 @@ jobs:
         if: steps.ckpt.outputs.exists == 'true'
         uses: actions/download-artifact@v8
         with:
-          pattern: out-$DEVICE-part-*
+          pattern: out-${{ inputs.device }}-part-*
           path: /home/runner/state
           merge-multiple: true
 
@@ -102,7 +102,7 @@ jobs:
         if: steps.rom.outputs.built == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: rom-$DEVICE
+          name: rom-${{ inputs.device }}
           path: release/
           retention-days: 7
           if-no-files-found: error
@@ -117,7 +117,7 @@ jobs:
         if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
-          name: out-$DEVICE-part-01
+          name: out-${{ inputs.device }}-part-01
           # SHA256SUMS travels with part 01 so the next chunk can verify the
           # whole set before extracting it.
           path: |
@@ -132,7 +132,7 @@ jobs:
         if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
-          name: out-$DEVICE-part-02
+          name: out-${{ inputs.device }}-part-02
           path: /home/runner/state/state.tar.zst.part-ab
           retention-days: 1
           overwrite: true
@@ -143,7 +143,7 @@ jobs:
         if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
-          name: out-$DEVICE-part-03
+          name: out-${{ inputs.device }}-part-03
           path: /home/runner/state/state.tar.zst.part-ac
           retention-days: 1
           overwrite: true
@@ -154,7 +154,7 @@ jobs:
         if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
-          name: out-$DEVICE-part-04
+          name: out-${{ inputs.device }}-part-04
           path: /home/runner/state/state.tar.zst.part-ad
           retention-days: 1
           overwrite: true
@@ -165,7 +165,7 @@ jobs:
         if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
-          name: out-$DEVICE-part-05
+          name: out-${{ inputs.device }}-part-05
           path: /home/runner/state/state.tar.zst.part-ae
           retention-days: 1
           overwrite: true
@@ -176,7 +176,7 @@ jobs:
         if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
-          name: out-$DEVICE-part-06
+          name: out-${{ inputs.device }}-part-06
           path: /home/runner/state/state.tar.zst.part-af
           retention-days: 1
           overwrite: true
@@ -187,7 +187,7 @@ jobs:
         if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
-          name: out-$DEVICE-part-07
+          name: out-${{ inputs.device }}-part-07
           path: /home/runner/state/state.tar.zst.part-ag
           retention-days: 1
           overwrite: true
@@ -198,7 +198,7 @@ jobs:
         if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
-          name: out-$DEVICE-part-08
+          name: out-${{ inputs.device }}-part-08
           path: /home/runner/state/state.tar.zst.part-ah
           retention-days: 1
           overwrite: true
@@ -209,7 +209,7 @@ jobs:
         if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
-          name: out-$DEVICE-part-09
+          name: out-${{ inputs.device }}-part-09
           path: /home/runner/state/state.tar.zst.part-ai
           retention-days: 1
           overwrite: true
@@ -220,7 +220,7 @@ jobs:
         if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
-          name: out-$DEVICE-part-10
+          name: out-${{ inputs.device }}-part-10
           path: /home/runner/state/state.tar.zst.part-aj
           retention-days: 1
           overwrite: true
@@ -231,7 +231,7 @@ jobs:
         if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
-          name: out-$DEVICE-part-11
+          name: out-${{ inputs.device }}-part-11
           path: /home/runner/state/state.tar.zst.part-ak
           retention-days: 1
           overwrite: true
@@ -242,7 +242,7 @@ jobs:
         if: ${{ !cancelled() && steps.rom.outputs.built != 'true' }}
         uses: actions/upload-artifact@v7
         with:
-          name: out-$DEVICE-part-12
+          name: out-${{ inputs.device }}-part-12
           path: /home/runner/state/state.tar.zst.part-al
           retention-days: 1
           overwrite: true
