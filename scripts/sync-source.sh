@@ -62,6 +62,13 @@ done
 
 [[ -f build/envsetup.sh ]] || die "upstream checkout is incomplete: no build/envsetup.sh"
 
+# The prebuilt WebView APK is a Git LFS object; repo sync alone leaves a
+# pointer file that SignApk later rejects as a broken zip (run 49013738842).
+# Pull the target architecture's APK now, while the project's .git still
+# exists (prune_repo below would remove it), and fail fast if it stays a
+# pointer.
+bash "$WORKSPACE/scripts/ensure-webview.sh"
+
 if [[ "$(tgt .prune_repo)" == "true" ]]; then
     log "removing .repo to reclaim disk (git history is not needed by the build)"
     rm -rf .repo

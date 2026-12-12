@@ -29,6 +29,11 @@ copy_container_logs() {
     if [ -d "$HOME/.jack-server/logs" ]; then
         mkdir -p "$LOG_DIR/jack-server-logs" 2>/dev/null || true
         cp -r "$HOME/.jack-server/logs/." "$LOG_DIR/jack-server-logs/" 2>/dev/null || true
+        # This script runs as root in the container, Jack's outputs.txt is
+        # mode 600, and the runner user uploads the logs artifact: one
+        # unreadable file makes upload-artifact fail the whole zip
+        # (EACCES on logs/jack-server-logs/outputs.txt, run 49013738842).
+        chmod -R a+rX "$LOG_DIR/jack-server-logs" 2>/dev/null || true
     fi
 }
 trap copy_container_logs EXIT

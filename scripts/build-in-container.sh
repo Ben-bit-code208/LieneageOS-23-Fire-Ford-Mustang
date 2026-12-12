@@ -65,7 +65,11 @@ set -e
 
 # Whatever happened, give the checked-out tree back to the runner user so the
 # snapshot step can read it as root without changing ownership semantics.
-sudo chown -R "$(id -u):$(id -g)" "$ROOT/out" 2>/dev/null || true
+# $LOG_DIR too: the container runs as root and copies e.g. the Jack server
+# logs (mode 600) into it, and upload-artifact aborts the whole logs zip on
+# the first file the runner user cannot read (run 49013738842).
+sudo chown -R "$(id -u):$(id -g)" "$ROOT/out" "$LOG_DIR" 2>/dev/null || true
+chmod -R a+rX "$LOG_DIR" 2>/dev/null || true
 
 BUILD_ELAPSED=$(( $(date +%s) - BUILD_START ))
 case "$rc" in

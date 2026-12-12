@@ -69,6 +69,14 @@ if [[ -f "$LOG_DIR/build.log" ]]; then
     tail -100 "$LOG_DIR/build.log" > "$DIAG/build-tail.txt" 2>/dev/null
 fi
 
+# Last line of defence for the logs artifact: files the root container copied
+# into $LOG_DIR (Jack server logs, mode 600) are unreadable for the runner
+# user, and upload-artifact fails the entire zip on one EACCES instead of
+# skipping that file (run 49013738842 lost both logs artifacts this way).
+# Make everything readable; sudo because the files may not be ours.
+sudo chown -R "$(id -u):$(id -g)" "$LOG_DIR" 2>/dev/null || true
+chmod -R a+rX "$LOG_DIR" 2>/dev/null || true
+
 echo "diagnostics collected in $DIAG:"
 find "$DIAG" -type f -printf '  %s\t%f\n' 2>/dev/null | sort -n
 exit 0
