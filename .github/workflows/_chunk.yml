@@ -33,7 +33,7 @@ on:
 
 permissions:
   contents: read
-  actions: write
+  actions: read
 
 jobs:
   chunk:
@@ -46,11 +46,12 @@ jobs:
       ROOT: /home/runner/android
       STATE_DIR: /home/runner/state
       LOG_DIR: ${{ github.workspace }}/logs
-      GH_TOKEN: ${{ github.token }}
       GITHUB_REPOSITORY: ${{ github.repository }}
       GITHUB_RUN_ID: ${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Prepare log directory
         run: |
@@ -76,6 +77,8 @@ jobs:
           } 2>&1 | tee "$LOG_DIR/01-target.log"
 
       - name: Verify pinned sources resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
           bash scripts/verify-targets.sh 2>&1 | tee "$LOG_DIR/02-verify-targets.log"
@@ -112,13 +115,15 @@ jobs:
 
       - name: Look for a checkpoint of this run
         id: ckpt
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
           bash scripts/artifact-exists.sh "out-$DEVICE-part-" 2>&1 | tee "$LOG_DIR/09-checkpoint-lookup.log"
 
       - name: Download checkpoint
         if: steps.ckpt.outputs.exists == 'true'
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: out-${{ inputs.device }}-part-*
           path: /home/runner/state
@@ -150,6 +155,16 @@ jobs:
           set -o pipefail
           bash scripts/collect-rom.sh 2>&1 | tee "$LOG_DIR/12-collect-rom.log"
 
+      - name: Upload ROM
+        if: ${{ !cancelled() && steps.rom.outputs.built == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rom-${{ inputs.device }}
+          path: release/
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
       - name: Collect diagnostic logs
         if: always()
         run: bash scripts/collect-logs.sh || true
@@ -158,8 +173,9 @@ jobs:
       # if the job is cancelled or times out during those, the build log is
       # already safe in an artifact.
       - name: Upload logs after build
+        continue-on-error: true
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: logs-${{ inputs.device }}-chunk-${{ inputs.chunk }}-attempt-${{ github.run_attempt }}-after-build
           path: logs/
@@ -167,165 +183,158 @@ jobs:
           if-no-files-found: warn
           overwrite: true
 
-      - name: Upload ROM
-        if: steps.rom.outputs.built == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: rom-${{ inputs.device }}
-          path: release/
-          retention-days: 7
-          if-no-files-found: error
-          overwrite: true
-
       # Only snapshot when the build actually ran. Snapshotting after a setup
       # failure would either re-upload the checkpoint that was just restored
       # or leave a stale checkpoint behind for the next chunk to restore.
       - name: Snapshot build state
         id: snapshot
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' && (steps.build.outputs.outcome == 'timeout' || steps.build.outputs.outcome == 'failed' || steps.build.outputs.outcome == 'setup-failed' || steps.build.outputs.outcome == 'complete') }}
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' && (steps.build.outputs.outcome == 'timeout' || steps.build.outputs.outcome == 'failed' || steps.build.outputs.outcome == 'complete') }}
         run: |
           set -o pipefail
           bash scripts/state.sh save 2>&1 | tee "$LOG_DIR/13-snapshot-state.log"
 
-      # One artifact per part. Artifact names are fixed so that a later chunk
-      # can overwrite them (overwrite: true) instead of accumulating storage.
+      # One artifact per part, manifest part (01) last. Artifact names are
+      # fixed so that a later chunk can overwrite them (overwrite: true)
+      # instead of accumulating storage.
       # Parts are uploaded only after a successful snapshot that really wrote
       # a checkpoint; uploading a partial set would corrupt the next chunk.
-      - name: Upload state part 01
-        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: out-${{ inputs.device }}-part-01
-          # SHA256SUMS travels with part 01 so the next chunk can verify the
-          # whole set before extracting it.
-          path: |
-            /home/runner/state/state.tar.zst.part-aa
-            /home/runner/state/SHA256SUMS
-          retention-days: 1
-          overwrite: true
-          compression-level: 0
-          if-no-files-found: error
-
       - name: Upload state part 02
-        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
-        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' && fromJSON(steps.snapshot.outputs.parts) >= 2 }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: out-${{ inputs.device }}-part-02
           path: /home/runner/state/state.tar.zst.part-ab
           retention-days: 1
           overwrite: true
           compression-level: 0
-          if-no-files-found: ignore
+          if-no-files-found: error
 
       - name: Upload state part 03
-        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
-        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' && fromJSON(steps.snapshot.outputs.parts) >= 3 }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: out-${{ inputs.device }}-part-03
           path: /home/runner/state/state.tar.zst.part-ac
           retention-days: 1
           overwrite: true
           compression-level: 0
-          if-no-files-found: ignore
+          if-no-files-found: error
 
       - name: Upload state part 04
-        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
-        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' && fromJSON(steps.snapshot.outputs.parts) >= 4 }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: out-${{ inputs.device }}-part-04
           path: /home/runner/state/state.tar.zst.part-ad
           retention-days: 1
           overwrite: true
           compression-level: 0
-          if-no-files-found: ignore
+          if-no-files-found: error
 
       - name: Upload state part 05
-        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
-        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' && fromJSON(steps.snapshot.outputs.parts) >= 5 }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: out-${{ inputs.device }}-part-05
           path: /home/runner/state/state.tar.zst.part-ae
           retention-days: 1
           overwrite: true
           compression-level: 0
-          if-no-files-found: ignore
+          if-no-files-found: error
 
       - name: Upload state part 06
-        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
-        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' && fromJSON(steps.snapshot.outputs.parts) >= 6 }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: out-${{ inputs.device }}-part-06
           path: /home/runner/state/state.tar.zst.part-af
           retention-days: 1
           overwrite: true
           compression-level: 0
-          if-no-files-found: ignore
+          if-no-files-found: error
 
       - name: Upload state part 07
-        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
-        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' && fromJSON(steps.snapshot.outputs.parts) >= 7 }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: out-${{ inputs.device }}-part-07
           path: /home/runner/state/state.tar.zst.part-ag
           retention-days: 1
           overwrite: true
           compression-level: 0
-          if-no-files-found: ignore
+          if-no-files-found: error
 
       - name: Upload state part 08
-        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
-        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' && fromJSON(steps.snapshot.outputs.parts) >= 8 }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: out-${{ inputs.device }}-part-08
           path: /home/runner/state/state.tar.zst.part-ah
           retention-days: 1
           overwrite: true
           compression-level: 0
-          if-no-files-found: ignore
+          if-no-files-found: error
 
       - name: Upload state part 09
-        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
-        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' && fromJSON(steps.snapshot.outputs.parts) >= 9 }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: out-${{ inputs.device }}-part-09
           path: /home/runner/state/state.tar.zst.part-ai
           retention-days: 1
           overwrite: true
           compression-level: 0
-          if-no-files-found: ignore
+          if-no-files-found: error
 
       - name: Upload state part 10
-        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
-        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' && fromJSON(steps.snapshot.outputs.parts) >= 10 }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: out-${{ inputs.device }}-part-10
           path: /home/runner/state/state.tar.zst.part-aj
           retention-days: 1
           overwrite: true
           compression-level: 0
-          if-no-files-found: ignore
+          if-no-files-found: error
 
       - name: Upload state part 11
-        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
-        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' && fromJSON(steps.snapshot.outputs.parts) >= 11 }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: out-${{ inputs.device }}-part-11
           path: /home/runner/state/state.tar.zst.part-ak
           retention-days: 1
           overwrite: true
           compression-level: 0
-          if-no-files-found: ignore
+          if-no-files-found: error
 
       - name: Upload state part 12
-        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
-        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' && fromJSON(steps.snapshot.outputs.parts) >= 12 }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: out-${{ inputs.device }}-part-12
           path: /home/runner/state/state.tar.zst.part-al
           retention-days: 1
           overwrite: true
           compression-level: 0
-          if-no-files-found: ignore
+          if-no-files-found: error
+
+      - name: Upload state part 01
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' && steps.snapshot.outputs.checkpoint == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: out-${{ inputs.device }}-part-01
+          # SHA256SUMS travels with part 01, uploaded last, so a checkpoint
+          # whose manifest is present is complete; the next chunk verifies
+          # the whole set before extracting it.
+          path: |
+            /home/runner/state/state.tar.zst.part-aa
+            /home/runner/state/SHA256SUMS
+            /home/runner/state/checkpoint-info.txt
+          retention-days: 1
+          overwrite: true
+          compression-level: 0
+          if-no-files-found: error
 
       - name: Collect diagnostic logs (final)
         if: always()
@@ -333,6 +342,7 @@ jobs:
 
       - name: Summary
         if: always()
+        continue-on-error: true
         env:
           BUILD_OUTCOME: ${{ steps.build.outputs.outcome }}
           BUILD_RC: ${{ steps.build.outputs.rc }}
@@ -361,8 +371,9 @@ jobs:
       # Final log upload: includes the snapshot log, diagnostics and summary.
       # always() so a failed build still produces a downloadable log bundle.
       - name: Upload logs
+        continue-on-error: true
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: logs-${{ inputs.device }}-chunk-${{ inputs.chunk }}-attempt-${{ github.run_attempt }}
           path: logs/

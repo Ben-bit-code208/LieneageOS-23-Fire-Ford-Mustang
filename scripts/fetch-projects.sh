@@ -33,20 +33,31 @@ while read -r spec; do
 
     printf '\n==> %-38s %s @ %s\n' "$path" "$repo" "${rev:0:12}"
     mkdir -p "$dir"
+    # Every command is checked explicitly: this subshell runs in a
+    # `|| die` context, which disables `set -e` inside it, so an unchecked
+    # `git checkout` failure would otherwise be silently swallowed and the
+    # build would continue with a partial or stale tree.
     (
         cd "$dir" || exit 1
         if [[ ! -d .git ]]; then
-            git init -q .
-            git remote add origin "https://github.com/$repo.git"
+            git init -q . || exit 1
+            git remote add origin "https://github.com/$repo.git" || exit 1
+        else
+            git remote set-url origin "https://github.com/$repo.git" 2>/dev/null \
+                || git remote add origin "https://github.com/$repo.git" || exit 1
         fi
+        fetched=0
         for attempt in 1 2 3; do
-            git fetch -q --depth 1 origin "$rev" && break
+            if git fetch -q --depth 1 origin "$rev"; then
+                fetched=1
+                break
+            fi
             warn "fetch of $repo attempt $attempt failed"
-            [[ $attempt -eq 3 ]] && exit 1
             sleep 10
         done
-        git checkout -q -f FETCH_HEAD
-        echo "$rev" > .git/fire7-revision
+        [[ $fetched -eq 1 ]] || exit 1
+        git checkout -q -f FETCH_HEAD || exit 1
+        echo "$rev" > .git/fire7-revision || exit 1
     ) || die "could not fetch $repo@$rev"
     printf '    %s file(s), %s\n' "$(find "$dir" -type f -not -path '*/.git/*' | wc -l)" "$(du -sh "$dir" | cut -f1)"
 done < <(jq -c '.shallow_projects[]' "$TARGET_JSON")

@@ -11,13 +11,17 @@ PREFIX="${1:?artifact name prefix required}"
 REPO="${GITHUB_REPOSITORY:?}"
 RUN="${GITHUB_RUN_ID:?}"
 
-count=$(gh api "/repos/$REPO/actions/runs/$RUN/artifacts?per_page=100" \
-    --jq "[.artifacts[] | select(.expired == false) | select(.name | startswith(\"$PREFIX\"))] | length")
+# A checkpoint only counts as present when its manifest part (01, uploaded
+# last) exists. A lone leftover part from an interrupted upload or an
+# expired set must not send the chunk into a restore that is bound to fail.
+count=$(gh api --paginate "/repos/$REPO/actions/runs/$RUN/artifacts?per_page=100" \
+    --jq "[.artifacts[] | select(.expired == false) | select(.name == \"${PREFIX}01\")] | length" \
+    | awk '{s += $1} END {print s + 0}')
 
 if [[ "${count:-0}" -gt 0 ]]; then
-    log "checkpoint found in run $RUN: $count artifact(s) matching ${PREFIX}*"
+    log "checkpoint manifest ${PREFIX}01 found in run $RUN"
     echo "exists=true" >> "${GITHUB_OUTPUT:-/dev/null}"
 else
-    log "no checkpoint in run $RUN (prefix ${PREFIX})"
+    log "no complete checkpoint in run $RUN (manifest ${PREFIX}01 absent)"
     echo "exists=false" >> "${GITHUB_OUTPUT:-/dev/null}"
 fi

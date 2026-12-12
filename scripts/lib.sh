@@ -23,7 +23,10 @@ die()   { printf '\n\033[1;31mxx  %s\033[0m\n' "$*" >&2; exit 1; }
 group() { printf '::group::%s\n' "$*"; }
 endgroup() { printf '::endgroup::\n'; }
 
-tgt() { jq -r "$1" "$TARGET_JSON"; }
+# Fail loudly on a missing/null field instead of returning the literal
+# string "null" (which once turned a missing chunk_minutes into timeout 0
+# = no timeout). Optional fields must use `// empty` at the call site.
+tgt() { jq -r "$1 | if . == null then error(\"missing target field: $1\") else . end" "$TARGET_JSON"; }
 
 disk_report() {
     local path="$ROOT"

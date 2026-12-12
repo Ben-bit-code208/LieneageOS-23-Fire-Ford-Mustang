@@ -31,7 +31,7 @@ REV=$(jq -r .revision <<< "$SPEC")
 finalize() {
     [[ -f "$DEST/Android.mk" ]] || die "vendor extraction produced no $DEST/Android.mk"
     [[ -f "$DEST/${DEVICE}-vendor.mk" ]] || die "vendor extraction produced no ${DEVICE}-vendor.mk"
-    python3 "$WORKSPACE/scripts/fix-vendor-makefiles.py" "$ROOT" "${DEST#"$ROOT"/}" \
+    python3 "$WORKSPACE/scripts/fix-vendor-makefiles.py" "$ROOT" "$DEST" \
         || die "vendor makefiles still reference files that do not exist"
     log "vendor tree ready: $(find "$DEST" -type f | wc -l) files, $(du -sh "$DEST" | cut -f1)"
 }
@@ -60,16 +60,26 @@ rm -rf "$DUMP"
 mkdir -p "$DUMP"
 (
     cd "$DUMP" || exit 1
-    git init -q .
-    git remote add origin "https://github.com/$REPO.git"
-    git fetch -q --depth 1 origin "$REV"
-    git checkout -q FETCH_HEAD
-)
+    git init -q . || exit 1
+    git remote add origin "https://github.com/$REPO.git" || exit 1
+    fetched=0
+    for attempt in 1 2 3; do
+        if git fetch -q --depth 1 origin "$REV"; then
+            fetched=1
+            break
+        fi
+        warn "dump fetch attempt $attempt failed"
+        sleep 10
+    done
+    [[ $fetched -eq 1 ]] || exit 1
+    git checkout -q FETCH_HEAD || exit 1
+) || die "could not fetch vendor dump $REPO@$REV"
 log "dump size: $(du -sh "$DUMP" | cut -f1)"
 
 log "running the device tree's extract-files.sh against the dump"
 cd "$ROOT/device/amazon/$DEVICE" || exit 1
-chmod +x extract-files.sh setup-makefiles.sh
+chmod +x extract-files.sh
+[[ -f setup-makefiles.sh ]] && chmod +x setup-makefiles.sh
 # 420 entries; the output is long, so keep only the failures plus the tail.
 mkdir -p "$LOG_DIR"
 set +e

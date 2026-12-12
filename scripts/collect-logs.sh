@@ -36,6 +36,8 @@ copy_tail() {
     local src="$1" name
     [[ -f "$src" ]] || return 0
     name=$(printf '%s' "${src#"$ROOT"/}" | tr '/' '_')
+    # Flattening can collide (out/a_b.log vs out/a/b.log); disambiguate.
+    name="${name%.*}-$(printf '%s' "$src" | sha256sum | cut -c1-8).${name##*.}"
     tail -c 5242880 "$src" > "$DIAG/$name" 2>/dev/null
 }
 

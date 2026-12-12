@@ -8,9 +8,20 @@ PRODUCT_OUT=$(tgt .product_out)
 OUT="$ROOT/out/target/product/$PRODUCT_OUT"
 DEST="$WORKSPACE/release"
 mkdir -p "$DEST"
+# Start from an empty release dir so stale files from an earlier run cannot
+# end up in SHA256SUMS or the published release.
+find "$DEST" -maxdepth 1 -type f -delete
 
 shopt -s nullglob
-zips=("$OUT"/lineage-*.zip)
+# Exclude OTA packages: they are not the flashable zip and being newer
+# must not make them win the newest-zip selection below.
+zips=()
+for candidate in "$OUT"/lineage-*.zip; do
+    case "$candidate" in
+        *-ota*.zip) log "ignoring OTA package: $(basename "$candidate")" ;;
+        *) zips+=("$candidate") ;;
+    esac
+done
 if [[ ${#zips[@]} -eq 0 ]]; then
     log "no ROM zip in $OUT yet (build still in progress)"
     ls -la "$OUT" 2>/dev/null | sed -n '1,20p' || true
@@ -42,9 +53,9 @@ sed -n '1,5p' "$LIST"
 # A flashable LineageOS zip always carries an updater script and a system
 # payload (system.new.dat[.br], system.img, or payload.bin on A/B devices).
 grep -qE 'META-INF/com/google/android/updater-script' "$LIST" \
-    || die "zip has no updater-script"
+    || { echo "built=false" >> "${GITHUB_OUTPUT:-/dev/null}"; rm -f "$LIST"; die "zip has no updater-script"; }
 grep -qE '(system\.(new\.dat|img)|payload\.bin)' "$LIST" \
-    || die "zip has no system payload"
+    || { echo "built=false" >> "${GITHUB_OUTPUT:-/dev/null}"; rm -f "$LIST"; die "zip has no system payload"; }
 rm -f "$LIST"
 
 cp -v "$ZIP" "$DEST/"
@@ -57,7 +68,7 @@ cp "$WORKSPACE/docs/INSTALL-$DEVICE.md" "$DEST/INSTALL-$DEVICE.md" 2>/dev/null \
 # Exclude SHA256SUMS itself: on a re-run it would otherwise be hashed while
 # being written and `sha256sum -c` in the publish job would always fail.
 ( cd "$DEST" && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 \
-    | sort -z | xargs -0 sha256sum > SHA256SUMS )
+    | sort -z | xargs -0 -r sha256sum > SHA256SUMS )
 cat "$DEST/SHA256SUMS"
 
 echo "built=true" >> "${GITHUB_OUTPUT:-/dev/null}"
