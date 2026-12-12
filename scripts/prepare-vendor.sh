@@ -71,12 +71,13 @@ log "running the device tree's extract-files.sh against the dump"
 cd "$ROOT/device/amazon/$DEVICE" || exit 1
 chmod +x extract-files.sh setup-makefiles.sh
 # 420 entries; the output is long, so keep only the failures plus the tail.
+mkdir -p "$LOG_DIR"
 set +e
-./extract-files.sh "$DUMP" > "$HOME/extract.log" 2>&1
+./extract-files.sh "$DUMP" > "$LOG_DIR/extract-vendor.log" 2>&1
 rc=$?
 set -e
-grep -E "^ *!!" "$HOME/extract.log" | head -30 || true
-tail -5 "$HOME/extract.log"
+grep -E "^ *!!" "$LOG_DIR/extract-vendor.log" | head -30 || true
+tail -5 "$LOG_DIR/extract-vendor.log"
 [[ $rc -eq 0 ]] || die "extract-files.sh failed with rc=$rc"
 
 finalize

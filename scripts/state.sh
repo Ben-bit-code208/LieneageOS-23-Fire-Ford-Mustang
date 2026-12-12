@@ -34,6 +34,7 @@ save)
     # add a second, misleading failure.
     if [[ ! -d "$ROOT/out" ]]; then
         warn "no out/ directory: the build did not get far enough to produce state"
+        echo "checkpoint=false" >> "${GITHUB_OUTPUT:-/dev/null}"
         exit 0
     fi
     mkdir -p "$STATE_DIR"
@@ -58,6 +59,8 @@ save)
     fi
     ( cd "$STATE_DIR" && sha256sum state.tar.zst.part-* > SHA256SUMS )
     cat "$STATE_DIR/SHA256SUMS"
+    echo "checkpoint=true" >> "${GITHUB_OUTPUT:-/dev/null}"
+    echo "parts=${#parts[@]}" >> "${GITHUB_OUTPUT:-/dev/null}"
     disk_report
     ;;
 restore)

@@ -11,6 +11,9 @@ export ROOT="${ROOT:-/home/runner/android}"
 export STATE_DIR="${STATE_DIR:-/home/runner/state}"
 export WORKSPACE="${WORKSPACE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 export DEVICE="${DEVICE:?DEVICE must be set}"
+# Everything worth debugging lands here; the workflows upload this directory
+# as a logs-* artifact even when a step fails.
+export LOG_DIR="${LOG_DIR:-$WORKSPACE/logs}"
 
 TARGET_JSON="$WORKSPACE/targets/$DEVICE.json"
 

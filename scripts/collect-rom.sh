@@ -18,7 +18,19 @@ if [[ ${#zips[@]} -eq 0 ]]; then
     exit 0
 fi
 
-ZIP="${zips[0]}"
+# A zip left in a restored out/ tree must not turn a failed or interrupted
+# build into a publishable ROM. Only a build that reported completion may
+# produce built=true; the workflow fails the job if it then finds no zip.
+if [[ "${BUILD_OUTCOME:-}" != "complete" ]]; then
+    warn "found ${#zips[@]} ROM zip(s) but build outcome is '${BUILD_OUTCOME:-unknown}', not 'complete': not publishing"
+    printf '  %s\n' "${zips[@]}"
+    echo "built=false" >> "${GITHUB_OUTPUT:-/dev/null}"
+    exit 0
+fi
+
+# Newest zip wins; glob order is alphabetical and would happily pick an
+# older build's zip when several are present.
+ZIP=$(ls -t "${zips[@]}" | head -1)
 log "found ROM: $ZIP ($(du -h "$ZIP" | cut -f1))"
 
 # `unzip -l | grep -q` would abort under pipefail (grep -q closes the pipe), so
@@ -42,7 +54,10 @@ done
 cp "$WORKSPACE/docs/INSTALL-$DEVICE.md" "$DEST/INSTALL-$DEVICE.md" 2>/dev/null \
     || warn "no docs/INSTALL-$DEVICE.md to attach"
 
-( cd "$DEST" && sha256sum ./* > SHA256SUMS )
+# Exclude SHA256SUMS itself: on a re-run it would otherwise be hashed while
+# being written and `sha256sum -c` in the publish job would always fail.
+( cd "$DEST" && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 \
+    | sort -z | xargs -0 sha256sum > SHA256SUMS )
 cat "$DEST/SHA256SUMS"
 
 echo "built=true" >> "${GITHUB_OUTPUT:-/dev/null}"

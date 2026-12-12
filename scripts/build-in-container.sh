@@ -20,9 +20,20 @@ DOCKERFILE="$WORKSPACE/$(tgt .container)"
 BUILD_SCRIPT="$WORKSPACE/.ci/run-build.sh"
 [[ -f "$BUILD_SCRIPT" ]] || die "missing build entry point: $BUILD_SCRIPT"
 
+mkdir -p "$LOG_DIR"
 log "building container image $TAG from ${DOCKERFILE#"$WORKSPACE"/}"
-docker build -q -t "$TAG" -f "$DOCKERFILE" "$WORKSPACE/.ci" >/dev/null \
-    || die "container image build failed"
+set +e
+docker build -t "$TAG" -f "$DOCKERFILE" "$WORKSPACE/.ci" \
+    > "$LOG_DIR/docker-build.log" 2>&1
+docker_rc=$?
+set -e
+if [[ $docker_rc -ne 0 ]]; then
+    tail -100 "$LOG_DIR/docker-build.log" >&2 || true
+    echo "outcome=setup-failed" >> "${GITHUB_OUTPUT:-/dev/null}"
+    echo "rc=$docker_rc" >> "${GITHUB_OUTPUT:-/dev/null}"
+    die "container image build failed (rc=$docker_rc, full log: logs/docker-build.log)"
+fi
+tail -5 "$LOG_DIR/docker-build.log" || true
 
 size=$(docker image inspect "$TAG" --format '{{.Size}}')
 log "image size: $((size / 1024 / 1024)) MiB"
@@ -43,9 +54,11 @@ docker run --rm \
     -e "JOBS=$JOBS" \
     -e "ALLOW_MISSING=$(tgt .allow_missing_dependencies)" \
     -e "BUDGET_SEC=$BUDGET_SEC" \
+    -e "LOG_DIR=$LOG_DIR" \
     "$TAG" \
-    /bin/bash -c '[ -f "$BUILD_SCRIPT" ] || { echo "entry point not mounted: $BUILD_SCRIPT"; exit 2; }; exec timeout -k 120 -s INT "$BUDGET_SEC" /bin/bash "$BUILD_SCRIPT"'
-rc=$?
+    /bin/bash -c '[ -f "$BUILD_SCRIPT" ] || { echo "entry point not mounted: $BUILD_SCRIPT"; exit 2; }; exec timeout -k 120 -s INT "$BUDGET_SEC" /bin/bash "$BUILD_SCRIPT"' \
+    2>&1 | tee "$LOG_DIR/build.log"
+rc=${PIPESTATUS[0]}
 set -e
 
 # Whatever happened, give the checked-out tree back to the runner user so the
