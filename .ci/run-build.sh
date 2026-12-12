@@ -32,9 +32,18 @@ if [ -x prebuilts/sdk/tools/jack-admin ]; then
     export JACK_SERVER_VM_ARGUMENTS="-Dfile.encoding=UTF-8 -XX:+TieredCompilation -Xmx4g"
     export ANDROID_JACK_VM_ARGS="$JACK_SERVER_VM_ARGUMENTS"
     echo "== starting jack server =="
-    prebuilts/sdk/tools/jack-admin start-server 2>&1 | tail -5 || true
-    if ! prebuilts/sdk/tools/jack-admin server-stat >/dev/null 2>&1; then
+    tt=prebuilts/sdk/tools
+    # start-server needs an installed server, and the original build only
+    # installed it from the Makefile's setup-jack-server target (much later).
+    # Mirror that install here so the health probe below is meaningful.
+    if [ ! -d "$HOME/.jack-server" ]; then
+        "$tt/jack-admin" install-server "$tt/jack-launcher.jar" \
+            "$tt/jack-server-4.8.ALPHA.jar" 2>&1 | tail -3 || true
+    fi
+    "$tt/jack-admin" start-server 2>&1 | tail -5 || true
+    if ! "$tt/jack-admin" server-stat >/dev/null 2>&1; then
         echo "::error::jack server is not reachable; see $HOME/.jack-server/logs"
+        ls -la "$HOME/.jack-server" 2>/dev/null || true
         tail -50 "$HOME/.jack-server/logs/outputs.txt" 2>/dev/null || true
         exit 1
     fi
