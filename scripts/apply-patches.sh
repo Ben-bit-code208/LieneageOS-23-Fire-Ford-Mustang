@@ -33,16 +33,23 @@ while read -r spec; do
     shopt -u nullglob
     (( ${#patches[@]} > 0 )) || die "no .patch files in $dir"
 
+    # Refuse to patch a dirty tree: the fallback path commits with add -A,
+    # which would otherwise sweep unrelated changes into the patch commit.
+    [[ -z "$(git -C "$ROOT/$repo" status --porcelain)" ]] \
+        || die "$repo has uncommitted changes; refusing to apply patches"
     log "applying ${#patches[@]} patch(es) to $repo"
     for patch in "${patches[@]}"; do
         name=$(basename "$patch")
         subject=$(sed -n 's/^Subject: \(.*\)$/\1/p' "$patch" | head -1 | sed 's/^\[PATCH[^]]*\] *//')
+        [[ -n "$subject" ]] || subject="Apply $name"
         if git -C "$ROOT/$repo" log --format=%s | grep -qxF "$subject"; then
             log "  $name already applied"
             continue
         fi
-        if ! gitc am --whitespace=nowarn --keep-cr "$patch" >/dev/null 2>&1; then
+        mkdir -p "$LOG_DIR"
+        if ! gitc am --whitespace=nowarn --keep-cr "$patch" > "$LOG_DIR/git-am-$name.log" 2>&1; then
             warn "git am failed for $name; falling back to git apply --3way"
+            tail -20 "$LOG_DIR/git-am-$name.log" >&2 || true
             gitc am --abort >/dev/null 2>&1 || true
             git -C "$ROOT/$repo" apply --3way "$patch" \
                 || die "could not apply $name to $repo"
@@ -52,6 +59,6 @@ while read -r spec; do
         log "  $name applied"
     done
     git -C "$ROOT/$repo" log --oneline -n "$(( ${#patches[@]} + 1 ))" | sed 's/^/    /'
-done < <(jq -c '.patches[]' "$TARGET_JSON")
+done <<< "$(jq -c '.patches[]' "$TARGET_JSON")"
 
 log "all device patches applied"

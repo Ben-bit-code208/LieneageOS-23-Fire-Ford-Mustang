@@ -39,6 +39,7 @@ size=$(docker image inspect "$TAG" --format '{{.Size}}')
 log "image size: $((size / 1024 / 1024)) MiB"
 
 log "starting build: lunch=$LUNCH jobs=$JOBS budget=${BUDGET_MIN}min"
+BUILD_START=$(date +%s)
 set +e
 # The container gets the workspace path explicitly: without -e the outer
 # WORKSPACE is not visible inside it, which is exactly how run 48621548494
@@ -52,7 +53,8 @@ docker run --rm \
     -e "BUILD_SCRIPT=$BUILD_SCRIPT" \
     -e "LUNCH=$LUNCH" \
     -e "JOBS=$JOBS" \
-    -e "ALLOW_MISSING=$(tgt .allow_missing_dependencies)" \
+    -e "ALLOW_MISSING_DEPENDENCIES=$(tgt .allow_missing_dependencies)" \
+    -e "ROOT=$ROOT" \
     -e "BUDGET_SEC=$BUDGET_SEC" \
     -e "LOG_DIR=$LOG_DIR" \
     "$TAG" \
@@ -65,14 +67,26 @@ set -e
 # snapshot step can read it as root without changing ownership semantics.
 sudo chown -R "$(id -u):$(id -g)" "$ROOT/out" 2>/dev/null || true
 
+BUILD_ELAPSED=$(( $(date +%s) - BUILD_START ))
 case "$rc" in
 0)
     log "build finished cleanly"
     outcome=complete
     ;;
-124|130|137)
-    log "time budget reached (rc=$rc): snapshotting and continuing in the next chunk"
+124|130)
+    log "time budget reached (rc=$rc after ${BUILD_ELAPSED}s): snapshotting and continuing in the next chunk"
     outcome=timeout
+    ;;
+137)
+    # SIGKILL before the budget expired is an OOM kill or a hard kill, not a
+    # reached budget: continuing would repeat the same kill in every chunk.
+    if (( BUILD_ELAPSED >= BUDGET_SEC )); then
+        log "build killed at the time budget (rc=137 after ${BUILD_ELAPSED}s): snapshotting"
+        outcome=timeout
+    else
+        warn "build was killed (rc=137 after ${BUILD_ELAPSED}s, budget ${BUDGET_SEC}s): likely OOM"
+        outcome=failed
+    fi
     ;;
 *)
     warn "build failed with exit code $rc"

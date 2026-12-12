@@ -8,74 +8,96 @@ copy whose source does not exist, so `mka bacon` would abort at parse time with
 a message about a missing product copy file - after the source has been synced
 and the whole vendor tree extracted.
 
-Two cases exist for mustang (measured against the real dump):
-
-  * `vendor/bin/wlan_assistant`, `vendor/etc/init/wlan_assistant.rc`,
-    `vendor/lib/libsuspend.so` are simply absent from the dump;
-  * one line of proprietary-files.txt is itself malformed: it names the
-    destination path (`vendor/amazon/mustang/proprietary/vendor/etc/...`)
-    instead of the source (`vendor/etc/...`), so no dump can satisfy it.
+Only the measured mustang cases below are tolerated (absent from the dump, or
+a malformed proprietary-files.txt line no dump can satisfy). Any other missing
+source is a hard error, so a future extraction regression cannot silently
+produce an incomplete ROM.
 
 The script rewrites the whole PRODUCT_COPY_FILES block (instead of deleting
 single lines) because deleting the last entry of a backslash-continued block
 would leave a dangling continuation that swallows the next rule. It also checks
 `srcs: [...]` of generated Soong prebuilts, where a missing file is equally
 fatal.
-
-Exit code is 0 even when entries are dropped; the caller reports what happened.
-A missing source that is *not* one of those tolerated cases is a hard error, so
-a future regression cannot silently produce an incomplete ROM.
 """
 
 import re
 import sys
 from pathlib import Path
 
-# Paths in the generated makefiles are relative to the source root.
-root = Path(sys.argv[1])
-vendor_dir = Path(sys.argv[2])
+# Paths in the generated makefiles are relative to the source root. The
+# vendor directory may be passed relative to that root or as an absolute
+# path; it must never be resolved against the caller's working directory
+# (that once made this script find no makefiles at all and report success).
+root = Path(sys.argv[1]).resolve()
+vendor_arg = Path(sys.argv[2])
+vendor_dir = vendor_arg if vendor_arg.is_absolute() else root / vendor_arg
+
+TOLERATED_SUFFIXES = (
+    "proprietary/vendor/bin/wlan_assistant",
+    "proprietary/vendor/etc/init/wlan_assistant.rc",
+    "proprietary/vendor/lib/libsuspend.so",
+    "proprietary/vendor/etc/audio-algorithms/coefs_FilterBank_160.cfg",
+)
 
 problems: list[str] = []
 dropped: list[str] = []
 
 
+def resolve_src(src: str, mk_path: Path) -> Path:
+    # $(LOCAL_PATH) in a generated makefile is the makefile's directory.
+    if src.startswith("$(LOCAL_PATH)/"):
+        return mk_path.parent / src.removeprefix("$(LOCAL_PATH)/")
+    return root / src
+
+
 def rewrite_copy_block(path: Path) -> None:
-    text = path.read_text()
-    lines = text.splitlines()
+    lines = path.read_text().splitlines()
     out: list[str] = []
     i = 0
     changed = False
     while i < len(lines):
         line = lines[i]
-        if re.match(r"^PRODUCT_COPY_FILES\s*\+?=", line):
-            entries: list[str] = []
-            header = line
+        match = re.match(r"^(PRODUCT_COPY_FILES\s*\+?=)\s*(.*)$", line)
+        if not match:
+            out.append(line)
             i += 1
-            while True:
-                cur = lines[i] if i < len(lines) else ""
-                cont = cur.rstrip().endswith("\\")
-                body = cur.rstrip().removesuffix("\\").strip()
-                if body:
-                    entries.append(body)
-                i += 1
-                if not cont:
-                    break
-            kept = []
-            for entry in entries:
-                src = entry.split(":", 1)[0]
-                if (root / src).exists():
-                    kept.append(entry)
-                else:
-                    dropped.append(f"{path.name}: {src}")
-            if len(kept) != len(entries):
-                changed = True
-            out.append(header)
+            continue
+        header, rest = match.group(1), match.group(2)
+        entries: list[str] = []
+        comments: list[str] = []
+        # Entries may start on the header line itself.
+        pending = rest
+        while True:
+            cont = pending.rstrip().endswith("\\")
+            body = pending.rstrip().removesuffix("\\").strip()
+            if body.startswith("#"):
+                comments.append(body)
+            elif body:
+                entries.extend(body.split())
+            i += 1
+            if not cont or i >= len(lines):
+                break
+            pending = lines[i]
+        kept = []
+        for entry in entries:
+            src = entry.split(":", 1)[0]
+            if resolve_src(src, path).exists():
+                kept.append(entry)
+            elif src.endswith(TOLERATED_SUFFIXES):
+                dropped.append(f"{path.name}: {src}")
+            else:
+                problems.append(f"{path.name}: missing copy source: {src}")
+                kept.append(entry)
+        if len(kept) != len(entries):
+            changed = True
+        out.extend(comments)
+        if kept:
+            out.append(f"{header} \\")
             for n, entry in enumerate(kept):
                 suffix = " \\" if n < len(kept) - 1 else ""
                 out.append(f"    {entry}{suffix}")
-            continue
-        out.append(line)
-        i += 1
+        else:
+            out.append(header)
     if changed:
         path.write_text("\n".join(out) + "\n")
 
@@ -84,28 +106,27 @@ def check_bp_srcs(path: Path) -> None:
     # Soong srcs are relative to the directory that contains Android.bp, while
     # PRODUCT_COPY_FILES paths in the generated .mk are relative to the root.
     text = path.read_text()
-    for src in re.findall(r'srcs:\s*\["([^"]+)"\]', text):
-        if not (path.parent / src).exists():
-            problems.append(f"{path.name}: prebuilt source missing: {src}")
+    for block in re.findall(r"srcs:\s*\[(.*?)\]", text, re.S):
+        for src in re.findall(r'"([^"]+)"', block):
+            if not (path.parent / src).exists():
+                problems.append(f"{path.name}: prebuilt source missing: {src}")
 
 
-for mk in vendor_dir.glob("*.mk"):
+mk_files = sorted(vendor_dir.glob("*.mk"))
+if not mk_files:
+    print(f"ERROR: no .mk files found in {vendor_dir}", file=sys.stderr)
+    sys.exit(1)
+for mk in mk_files:
     rewrite_copy_block(mk)
 for bp in vendor_dir.glob("Android.bp"):
     check_bp_srcs(bp)
 
 if dropped:
-    print(f"dropped {len(dropped)} dangling PRODUCT_COPY_FILES entr(y/ies):")
+    print(f"dropped {len(dropped)} tolerated dangling PRODUCT_COPY_FILES entr(y/ies):")
     for d in dropped:
         print(f"  - {d}")
 else:
     print("all PRODUCT_COPY_FILES sources exist")
-
-# Re-check the rewritten tree so a bug in the rewriter cannot pass unnoticed.
-for mk in vendor_dir.glob("*.mk"):
-    for src in re.findall(r"^\s*(vendor/\S+?):\S+", mk.read_text(), re.M):
-        if not (root / src).exists():
-            problems.append(f"{mk.name}: still dangling: {src}")
 
 if problems:
     print("ERROR: unresolved vendor references:", file=sys.stderr)

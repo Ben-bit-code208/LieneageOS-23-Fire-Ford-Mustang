@@ -38,7 +38,7 @@ save)
         exit 0
     fi
     mkdir -p "$STATE_DIR"
-    rm -f "$STATE_DIR"/state.tar.zst.part-* "$STATE_DIR"/SHA256SUMS
+    rm -f "$STATE_DIR"/state.tar.zst.part-* "$STATE_DIR"/SHA256SUMS "$STATE_DIR"/checkpoint-info.txt
     read -r -a PATHS <<< "$(state_paths)"
     missing=0
     for p in "${PATHS[@]}"; do
@@ -59,12 +59,26 @@ save)
     fi
     ( cd "$STATE_DIR" && sha256sum state.tar.zst.part-* > SHA256SUMS )
     cat "$STATE_DIR/SHA256SUMS"
+    {
+        echo "device=$DEVICE"
+        echo "created_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "parts=${#parts[@]}"
+        echo "target_sha256=$(sha256sum "$TARGET_JSON" | cut -d' ' -f1)"
+    } > "$STATE_DIR/checkpoint-info.txt"
+    disk_report || true
     echo "checkpoint=true" >> "${GITHUB_OUTPUT:-/dev/null}"
     echo "parts=${#parts[@]}" >> "${GITHUB_OUTPUT:-/dev/null}"
-    disk_report
     ;;
 restore)
     [[ -f "$STATE_DIR/SHA256SUMS" ]] || die "no checkpoint in $STATE_DIR (SHA256SUMS missing)"
+    if [[ -f "$STATE_DIR/checkpoint-info.txt" ]]; then
+        cat "$STATE_DIR/checkpoint-info.txt"
+        ckpt_device=$(sed -n 's/^device=//p' "$STATE_DIR/checkpoint-info.txt")
+        [[ "$ckpt_device" == "$DEVICE" ]] \
+            || die "checkpoint was created for '$ckpt_device', not '$DEVICE'; refusing to restore"
+    else
+        warn "checkpoint has no checkpoint-info.txt (created by an older workflow)"
+    fi
     log "verifying checkpoint checksums"
     ( cd "$STATE_DIR" && sha256sum -c SHA256SUMS )
 
@@ -93,8 +107,8 @@ restore)
     log "restored out/: $(du -sh "$ROOT/out" 2>/dev/null | cut -f1)"
     # The parts are no longer needed; freeing them before the build starts keeps
     # the peak disk usage of a mustang chunk inside the 145 GB volume.
-    rm -f "$STATE_DIR"/state.tar.zst.part-* "$STATE_DIR"/SHA256SUMS
-    disk_report
+    rm -f "$STATE_DIR"/state.tar.zst.part-* "$STATE_DIR"/SHA256SUMS "$STATE_DIR"/checkpoint-info.txt
+    disk_report || true
     ;;
 *)
     die "unknown action: $ACTION"
