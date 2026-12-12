@@ -8,6 +8,12 @@ set -o pipefail
 cd /home/runner/android || exit 1
 export LC_ALL=C
 export USE_CCACHE=0
+# Docker does not set USER/LOGNAME, and prebuilts/sdk/tools/jack runs with
+# `set -o nounset` and expands $USER ("USER: unbound variable", run
+# 48960773798). Make the container look like a normal login shell for the
+# build scripts that make spawns.
+export USER="${USER:-root}"
+export LOGNAME="${LOGNAME:-$USER}"
 
 echo "== container =="
 # shellcheck disable=SC1091
