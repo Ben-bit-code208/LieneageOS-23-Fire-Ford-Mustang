@@ -5,7 +5,12 @@
 # tree stays consistent for the checkpoint.
 set -o pipefail
 
-cd /home/runner/android || exit 1
+cd "${ROOT:-/home/runner/android}" || exit 1
+: "${LUNCH:?LUNCH must be set}"
+: "${JOBS:?JOBS must be set}"
+# AOSP/Soong read ALLOW_MISSING_DEPENDENCIES; the workflow passes it
+# through the container environment.
+export ALLOW_MISSING_DEPENDENCIES="${ALLOW_MISSING_DEPENDENCIES:-false}"
 export LC_ALL=C
 export USE_CCACHE=0
 # Docker does not set USER/LOGNAME, and prebuilts/sdk/tools/jack runs with
