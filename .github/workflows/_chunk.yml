@@ -26,6 +26,9 @@ on:
       chunk:
         type: number
         required: true
+      resume_run_id:
+      type: string
+      default: ''
     outputs:
       built:
         description: "true when a flashable ROM zip was produced"
@@ -48,6 +51,7 @@ jobs:
       LOG_DIR: ${{ github.workspace }}/logs
       GITHUB_REPOSITORY: ${{ github.repository }}
       GITHUB_RUN_ID: ${{ github.run_id }}
+      CHECKPOINT_RUN_ID: ${{ inputs.resume_run_id != '' && inputs.resume_run_id || github.run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -121,6 +125,7 @@ jobs:
         id: ckpt
         env:
           GH_TOKEN: ${{ github.token }}
+          CHECKPOINT_RUN_ID: ${{ env.CHECKPOINT_RUN_ID }}
         run: |
           set -o pipefail
           bash scripts/artifact-exists.sh "out-$DEVICE-part-" 2>&1 | tee "$LOG_DIR/09-checkpoint-lookup.log"
@@ -132,6 +137,8 @@ jobs:
           pattern: out-${{ inputs.device }}-part-*
           path: /home/runner/state
           merge-multiple: true
+          run-id: ${{ env.CHECKPOINT_RUN_ID }}
+          github-token: ${{ github.token }}
 
       - name: Restore checkpoint
         if: steps.ckpt.outputs.exists == 'true'

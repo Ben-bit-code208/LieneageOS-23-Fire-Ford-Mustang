@@ -21,6 +21,10 @@ on:
         description: "Create a GitHub release with the ROM"
         type: boolean
         default: true
+      resume_run_id:
+      description: 'Resume checkpoint from this previous run ID'
+      type: string
+      default: ''
 
 concurrency:
   group: build-${{ inputs.device || 'ford' }}
@@ -89,6 +93,7 @@ jobs:
     with:
       device: ${{ inputs.device || 'ford' }}
       chunk: 1
+      resume_run_id: ${{ inputs.resume_run_id }}
 
   chunk-2:
     needs: chunk-1
