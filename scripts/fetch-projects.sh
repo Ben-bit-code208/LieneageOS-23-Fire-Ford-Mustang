@@ -83,3 +83,14 @@ disk_report
 # A replace=true WebView pin lands after sync-source.sh already ran its LFS
 # check, so verify again here (no-op when the APK is already real).
 bash "$WORKSPACE/scripts/ensure-webview.sh"
+
+# Point the LineageOS Updater at this repository's OTA JSON when the target
+# defines updater_uri (unofficial builds otherwise query official servers).
+UPDATER_URI=$(tgt .updater_uri)
+if [[ -n "$UPDATER_URI" && "$UPDATER_URI" != "null" ]]; then
+    MK="$ROOT/device/amazon/$(tgt .product_out)/lineage_$(tgt .product_out).mk"
+    if [[ -f "$MK" ]] && ! grep -q 'lineage.updater.uri' "$MK"; then
+        printf '\nPRODUCT_PROPERTY_OVERRIDES += lineage.updater.uri=%s\n' "$UPDATER_URI" >> "$MK"
+        log "updater URI injected into $MK"
+    fi
+fi

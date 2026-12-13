@@ -191,6 +191,8 @@ jobs:
                 --notes "$NOTES"$'\n\n'"Built on $(date -u +%Y-%m-%dT%H:%M:%SZ) from $(jq -r .lineage_branch "targets/$DEVICE.json") with [workflow run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})."
               echo "### Release published: $TAG" >> "$GITHUB_STEP_SUMMARY"
             fi
+            ROM=$(ls release/lineage-*.zip | head -1 | xargs -n1 basename)
+            TAG="$TAG" ROM="$ROM" bash scripts/update-ota-json.sh || echo "OTA JSON update failed (non-fatal)"
           } 2>&1 | tee "$LOG_DIR/publish-release.log"
 
       - name: Summary
