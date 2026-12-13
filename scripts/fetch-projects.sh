@@ -29,6 +29,14 @@ while read -r spec; do
     path=$(jq -r .path <<< "$spec")
     repo=$(jq -r .repo <<< "$spec")
     rev=$(jq -r .revision <<< "$spec")
+    url=$(jq -r '.url // empty' <<< "$spec")
+    [[ -n "$url" ]] || url="https://github.com/$repo.git"
+    # replace=true: the upstream sync already checked out this path (e.g. a
+    # pinned WebView prebuilt or GCC 4.8); drop it so the pinned snapshot
+    # below is the only content.
+    if [[ $(jq -r '.replace // false' <<< "$spec") == "true" ]]; then
+        rm -rf "$ROOT/$path"
+    fi
     dir="$ROOT/$path"
 
     printf '\n==> %-38s %s @ %s\n' "$path" "$repo" "${rev:0:12}"
@@ -41,10 +49,10 @@ while read -r spec; do
         cd "$dir" || exit 1
         if [[ ! -d .git ]]; then
             git init -q . || exit 1
-            git remote add origin "https://github.com/$repo.git" || exit 1
+            git remote add origin "$url" || exit 1
         else
-            git remote set-url origin "https://github.com/$repo.git" 2>/dev/null \
-                || git remote add origin "https://github.com/$repo.git" || exit 1
+            git remote set-url origin "$url" 2>/dev/null \
+                || git remote add origin "$url" || exit 1
         fi
         fetched=0
         for attempt in 1 2 3; do
@@ -63,7 +71,7 @@ while read -r spec; do
 done < <(jq -c '.shallow_projects[]' "$TARGET_JSON")
 
 log "post-fetch verification"
-for path in "device/amazon/$DEVICE" "build/envsetup.sh"; do
+for path in "device/amazon/$(tgt .product_out)" "build/envsetup.sh"; do
     [[ -e "$ROOT/$path" ]] || die "expected path missing after fetch: $path"
 done
 for path in $(jq -r '.shallow_projects[].path' "$TARGET_JSON"); do
@@ -71,3 +79,7 @@ for path in $(jq -r '.shallow_projects[].path' "$TARGET_JSON"); do
 done
 ls -d "$ROOT"/device/amazon/* "$ROOT"/vendor/amazon/* 2>/dev/null || true
 disk_report
+
+# A replace=true WebView pin lands after sync-source.sh already ran its LFS
+# check, so verify again here (no-op when the APK is already real).
+bash "$WORKSPACE/scripts/ensure-webview.sh"
