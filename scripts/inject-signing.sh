@@ -18,7 +18,7 @@ rm -f "$KEYDIR/releasekey.pem"
 # Lineage common config expects a full key set in vendor/lineage-priv/keys
 # (build #17 failed missing platform.x509.pem), so copy the release key
 # to every key name it looks for.
-for name in platform shared media networkstack bluetooth sdk_sandbox; do
+for name in platform shared media networkstack bluetooth sdk_sandbox testkey; do
     cp "$KEYDIR/releasekey.pk8" "$KEYDIR/$name.pk8"
     cp "$KEYDIR/releasekey.x509.pem" "$KEYDIR/$name.x509.pem"
 done
