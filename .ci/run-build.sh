@@ -82,6 +82,8 @@ fi
 # Build #27: upstream removed cert f459871d.0 between chunks; drop stale
 # ca-certificates intermediates so the resumed ninja graph is regenerated.
 rm -rf out/soong/.intermediates/system/ca-certificates
+# Build #28: same cert error; ninja graph itself stale
+rm -f out/soong/build.ninja out/build*.ninja
 echo "== mka bacon =="
 mka bacon -j"$JOBS"
 rc=$?
