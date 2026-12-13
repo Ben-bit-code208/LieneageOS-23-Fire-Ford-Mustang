@@ -85,7 +85,23 @@ rm -rf out/soong/.intermediates/system/ca-certificates
 # Build #28: same cert error; ninja graph itself stale
 rm -f out/soong/build.ninja out/build*.ninja
 echo "== mka bacon =="
+df -h / | tail -1
+# Run #29: the runner disk filled during the build, the worker died and no
+# checkpoint was saved. Watch free space and interrupt mka gracefully while
+# there is still room for the compressed checkpoint snapshot (~10 GB).
+(
+    while sleep 60; do
+        avail=$(df -BG --output=avail / | awk 'NR==2{gsub("G","",$1); print $1}')
+        if [ -n "$avail" ] && [ "$avail" -lt 12 ]; then
+            echo "::warning::only ${avail} GB free; interrupting build to snapshot checkpoint"
+            kill -INT -$$ 2>/dev/null || kill -INT $$ 2>/dev/null || true
+            break
+        fi
+    done
+) &
+WATCHDOG=$!
 mka bacon -j"$JOBS"
 rc=$?
+kill "$WATCHDOG" 2>/dev/null || true
 echo "mka exit code: $rc"
 exit "$rc"
