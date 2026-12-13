@@ -18,9 +18,9 @@ rm -f "$KEYDIR/releasekey.pem"
 cat > "$ROOT/vendor/lineage-priv/keys/keys.mk" <<'MK'
 PRODUCT_DEFAULT_DEV_CERTIFICATE := vendor/lineage-priv/keys/releasekey
 MK
-MK="$ROOT/device/amazon/$(tgt .product_out)/lineage_$(tgt .product_out).mk"
-if [[ -f "$MK" ]] && ! grep -q 'lineage-priv' "$MK"; then
-    printf '\n$(call inherit-product-if-exists, vendor/lineage-priv/keys/keys.mk)\n' >> "$MK"
-fi
+# Do not append an inherit-product-if-exists for keys.mk to the device
+# lineage mk: the vendor/lineage common config already inherits
+# vendor/lineage-priv/keys/keys.mk. Inheriting it twice duplicated
+# PRODUCT_DEFAULT_DEV_CERTIFICATE and broke build #16.
 echo "release" > "$ROOT/.signing-mode"
 log "release signing key installed"
