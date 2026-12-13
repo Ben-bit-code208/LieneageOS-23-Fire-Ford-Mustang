@@ -9,7 +9,7 @@ source "$(dirname "$0")/lib.sh"
 
 PREFIX="${1:?artifact name prefix required}"
 REPO="${GITHUB_REPOSITORY:?}"
-RUN="${GITHUB_RUN_ID:?}"
+RUN="${CHECKPOINT_RUN_ID:-${GITHUB_RUN_ID:?}}"
 
 # A checkpoint only counts as present when its manifest part (01, uploaded
 # last) exists. A lone leftover part from an interrupted upload or an
