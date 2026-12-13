@@ -67,6 +67,7 @@ cp "$WORKSPACE/docs/INSTALL-$DEVICE.md" "$DEST/INSTALL-$DEVICE.md" 2>/dev/null \
 
 # Exclude SHA256SUMS itself: on a re-run it would otherwise be hashed while
 # being written and `sha256sum -c` in the publish job would always fail.
+cp "$ROOT/.signing-mode" "$DEST/signing-mode.txt" 2>/dev/null || echo unsigned > "$DEST/signing-mode.txt"
 ( cd "$DEST" && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 \
     | sort -z | xargs -0 -r sha256sum > SHA256SUMS )
 cat "$DEST/SHA256SUMS"
