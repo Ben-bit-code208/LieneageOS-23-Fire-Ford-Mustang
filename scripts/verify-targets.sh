@@ -40,10 +40,18 @@ while IFS=$'\t' read -r name rev path url; do
     if [[ -n "$url" ]]; then
         # Non-GitHub pin (e.g. AOSP GCC 4.8 on googlesource): verify the
         # commit resolves via the googlesource JSON endpoint.
-        if curl -fsSL "$url/+/$rev?format=JSON" 2>/dev/null | grep -q "\"commit\": \"$rev\""; then
+        ok=0
+        for attempt in 1 2 3; do
+            if curl -fsSL --retry 2 -A "Mozilla/5.0" "$url/+/$rev?format=JSON" 2>/dev/null | grep -q "\"commit\": \"$rev\""; then
+                ok=1
+                break
+            fi
+            sleep 5
+        done
+        if [[ $ok -eq 1 ]]; then
             echo "OK (googlesource)"
         else
-            echo "MISSING"
+            echo "MISSING (googlesource check failed after 3 attempts)"
             fail=1
         fi
     elif sha=$(gh api "repos/$name/commits/$rev" --jq .sha 2>/dev/null) && [[ "$sha" == "$rev" ]]; then
