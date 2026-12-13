@@ -33,6 +33,18 @@ while read -r spec; do
     shopt -u nullglob
     (( ${#patches[@]} > 0 )) || die "no .patch files in $dir"
 
+    # Pruned trees (prune_repo) have no project .git: git -C would find the
+    # pruned top-level repo instead and report everything dirty, and git am
+    # cannot work there. Apply the patches directly with patch(1).
+    if [[ ! -e "$ROOT/$repo/.git" ]]; then
+        for patch in "${patches[@]}"; do
+            patch -d "$ROOT/$repo" -p1 --forward < "$patch" \
+                || die "failed to apply $(basename "$patch") to $repo"
+        done
+        log "applied ${#patches[@]} patch(es) to $repo (pruned tree, patch -p1)"
+        continue
+    fi
+
     # Refuse to patch a dirty tree: the fallback path commits with add -A,
     # which would otherwise sweep unrelated changes into the patch commit.
     [[ -z "$(git -C "$ROOT/$repo" status --porcelain)" ]] \

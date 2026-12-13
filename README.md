@@ -56,6 +56,7 @@ Runs so far (kept for traceability):
 | 49038532962 | **success** | run #11: ford LineageOS 14.1 ROM built, flashed and confirmed booting to setup on a real 16 GB device (2026-12-13) |
 | 49098098489 | failed | run #12: ford18 preflight could not verify the GCC 4.8 googlesource pin |
 | 49099419278 | failed | run #13: same googlesource preflight check; verification now uses git fetch |
+| 49100090422 | failed | run #14: ford18 chunk-1, apply-patches saw frameworks/av dirty in pruned tree |
 
 ## How it works
 
