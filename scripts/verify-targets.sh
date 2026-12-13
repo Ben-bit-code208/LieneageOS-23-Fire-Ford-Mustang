@@ -24,7 +24,7 @@ jq -e --arg device "$DEVICE" '
     and (.shallow_projects | type == "array" and length > 0)
     and all(.shallow_projects[];
         (.path | type == "string" and length > 0)
-        and (.repo | type == "string" and test("^[^/]+/[^/]+$"))
+        and (.repo | type == "string" and test("^[^/]+(/[^/]+)+$"))
         and (.revision | type == "string" and test("^[0-9a-f]{40}$")))
 ' "$TARGET_JSON" >/dev/null || die "$DEVICE.json fails schema validation"
 [[ -f "$WORKSPACE/$(tgt .container)" ]] || die "container file missing: $(tgt .container)"
@@ -35,15 +35,24 @@ count=$(jq '.shallow_projects | length' "$TARGET_JSON")
 
 log "verifying $count pinned source(s) for $DEVICE ($(tgt .lineage_branch))"
 fail=0
-while IFS=$'\t' read -r name rev path; do
+while IFS=$'\t' read -r name rev path url; do
     printf '  %-45s %-50s %s ' "$path" "$name" "$rev"
-    if sha=$(gh api "repos/$name/commits/$rev" --jq .sha 2>/dev/null) && [[ "$sha" == "$rev" ]]; then
+    if [[ -n "$url" ]]; then
+        # Non-GitHub pin (e.g. AOSP GCC 4.8 on googlesource): verify the
+        # commit resolves via the googlesource JSON endpoint.
+        if curl -fsSL "$url/+/$rev?format=JSON" 2>/dev/null | grep -q "\"commit\": \"$rev\""; then
+            echo "OK (googlesource)"
+        else
+            echo "MISSING"
+            fail=1
+        fi
+    elif sha=$(gh api "repos/$name/commits/$rev" --jq .sha 2>/dev/null) && [[ "$sha" == "$rev" ]]; then
         echo "OK"
     else
         echo "MISSING"
         fail=1
     fi
-done <<< "$(jq -r '.shallow_projects[] | "\(.repo)\t\(.revision)\t\(.path)"' "$TARGET_JSON")"
+done <<< "$(jq -r '.shallow_projects[] | "\(.repo)\t\(.revision)\t\(.path)\t\(.url // "")"' "$TARGET_JSON")"
 [[ $fail -eq 0 ]] || die "one or more pinned sources do not resolve"
 
 log "verifying LineageOS manifest branch $(tgt .lineage_branch)"
