@@ -59,6 +59,7 @@ Runs so far (kept for traceability):
 | 49100090422 | failed | run #14: ford18 chunk-1, apply-patches saw frameworks/av dirty in pruned tree 
 | 49102346937 | failed | run #15: ensure-product used device name ford18 instead of product_out ford |
 | 49104633163 | failed | run #16: signing keys inherited twice, duplicate PRODUCT_DEFAULT_DEV_CERTIFICATE |
+| 49107063109 | failed | run #17: missing platform key in lineage-priv key set |
 
 ## How it works
 
