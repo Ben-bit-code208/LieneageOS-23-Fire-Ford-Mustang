@@ -37,8 +37,8 @@ while read -r spec; do
     if [[ $(jq -r '.replace // false' <<< "$spec") == "true" ]]; then
         rm -rf "$ROOT/$path"
     fi
-    
     dir="$ROOT/$path"
+
     printf '\n==> %-38s %s @ %s\n' "$path" "$repo" "${rev:0:12}"
     mkdir -p "$dir"
     # Every command is checked explicitly: this subshell runs in a
