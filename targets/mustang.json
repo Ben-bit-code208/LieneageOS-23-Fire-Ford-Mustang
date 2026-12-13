@@ -46,5 +46,6 @@
     "vendor/amazon"
   ],
   "release_notes": "LineageOS 18.1 (Android 11) for the 2019 Fire 7. Vendor blobs are generated at build time from the public FireOS 7 device dump, because the published vendor repositories together only contain ~31% of the blobs the device tree requires.",
-  "shallow": true
+  "shallow": true,
+  "updater_uri": "https://ben-bit-code208.github.io/LieneageOS-23-Fire-Ford-Mustang/ota/mustang.json"
 }
