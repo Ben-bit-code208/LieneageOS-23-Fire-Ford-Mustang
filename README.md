@@ -62,6 +62,9 @@ Runs so far (kept for traceability):
 | 49107063109 | failed | run #17: missing platform key in lineage-priv key set |
 | 49110122360 | failed | run #18: missing testkey in lineage-priv key set |
 | 49113108700 | failed | run #20: pk8 in PEM instead of DER, SignApk parse error at 81% |
+| 49131077099 | failed | run #26: lineage.updater.uri 102 bytes exceeded the 91-byte build.prop limit at 94% |
+
+
 
 ## How it works
 
