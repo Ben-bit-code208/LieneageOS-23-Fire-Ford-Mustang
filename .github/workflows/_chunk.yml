@@ -27,8 +27,9 @@ on:
         type: number
         required: true
       resume_run_id:
-      type: string
-      default: ''
+        type: string
+        default: ''
+        required: false
     outputs:
       built:
         description: "true when a flashable ROM zip was produced"
