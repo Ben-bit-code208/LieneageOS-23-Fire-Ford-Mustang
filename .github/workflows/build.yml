@@ -85,6 +85,7 @@ jobs:
   chunk-1:
     needs: preflight
     uses: ./.github/workflows/_chunk.yml
+    secrets: inherit
     with:
       device: ${{ inputs.device || 'ford' }}
       chunk: 1
@@ -93,6 +94,7 @@ jobs:
     needs: chunk-1
     if: ${{ !cancelled() && needs.chunk-1.result == 'success' && needs.chunk-1.outputs.built != 'true' }}
     uses: ./.github/workflows/_chunk.yml
+    secrets: inherit
     with:
       device: ${{ inputs.device || 'ford' }}
       chunk: 2
@@ -101,6 +103,7 @@ jobs:
     needs: chunk-2
     if: ${{ !cancelled() && needs.chunk-2.result == 'success' && needs.chunk-2.outputs.built != 'true' }}
     uses: ./.github/workflows/_chunk.yml
+    secrets: inherit
     with:
       device: ${{ inputs.device || 'ford' }}
       chunk: 3
@@ -109,6 +112,7 @@ jobs:
     needs: chunk-3
     if: ${{ !cancelled() && needs.chunk-3.result == 'success' && needs.chunk-3.outputs.built != 'true' }}
     uses: ./.github/workflows/_chunk.yml
+    secrets: inherit
     with:
       device: ${{ inputs.device || 'ford' }}
       chunk: 4
