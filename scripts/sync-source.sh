@@ -81,6 +81,19 @@ if [[ "$(tgt .prune_repo)" == "true" ]]; then
     git commit -q --allow-empty -m "pruned checkout for $DEVICE"
 fi
 
+# Run #29 died with a full runner disk at 82% of the resumed build. The
+# darwin/other-arch prebuilts are never used by a linux/arm build; dropping
+# them (only when prune_repo, i.e. the big 18.1 tree) buys several GB.
+if [[ "$(tgt .prune_repo)" == "true" ]]; then
+    log "removing unused darwin/other-arch prebuilts"
+    rm -rf prebuilts/clang/host/darwin-x86 prebuilts/gcc/darwin-x86 \
+        prebuilts/go/darwin-x86 prebuilts/misc/darwin-x86 \
+        prebuilts/python/darwin-x86 prebuilts/gcc/linux-x86/aarch64 \
+        external/chromium-webview/prebuilt/arm64 \
+        external/chromium-webview/prebuilt/x86 \
+        external/chromium-webview/prebuilt/x86_64
+fi
+
 # Fail fast instead of dying halfway through the build: out/ plus the compressed
 # checkpoint plus the container image need headroom. 35 GB is the measured
 # worst case for a 14.1 chunk (out/ ~12 GB, checkpoint ~6 GB, image ~3 GB).
