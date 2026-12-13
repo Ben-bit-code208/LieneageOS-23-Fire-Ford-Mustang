@@ -15,6 +15,13 @@ printf '%s\n' "$RELEASE_KEY_X509" > "$KEYDIR/releasekey.x509.pem"
 printf '%s\n' "$RELEASE_KEY_PEM" > "$KEYDIR/releasekey.pem"
 openssl pkcs8 -topk8 -nocrypt -in "$KEYDIR/releasekey.pem" -out "$KEYDIR/releasekey.pk8"
 rm -f "$KEYDIR/releasekey.pem"
+# Lineage common config expects a full key set in vendor/lineage-priv/keys
+# (build #17 failed missing platform.x509.pem), so copy the release key
+# to every key name it looks for.
+for name in platform shared media networkstack bluetooth sdk_sandbox; do
+    cp "$KEYDIR/releasekey.pk8" "$KEYDIR/$name.pk8"
+    cp "$KEYDIR/releasekey.x509.pem" "$KEYDIR/$name.x509.pem"
+done
 cat > "$ROOT/vendor/lineage-priv/keys/keys.mk" <<'MK'
 PRODUCT_DEFAULT_DEV_CERTIFICATE := vendor/lineage-priv/keys/releasekey
 MK
