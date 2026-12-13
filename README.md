@@ -67,6 +67,8 @@ Runs so far (kept for traceability):
 | 49142817609 | failed | run #28: same cert error; ninja graph itself stale, now also rm -f out/soong/build.ninja out/build*.ninja before mka |
 | 49145328454 | failed | run #29: runner disk full at 82% of resumed build, worker died, no checkpoint; now prune more toolchains/docker/darwin prebuilts and disk watchdog interrupts mka at <12 GB free to snapshot |
  |49154632317 | failed | run #30: reclaim rm of read-only /snap mounts died, exit 1, no build/checkpoint; prune rm now tolerant |
+| 49156996146 | cancelled | run #31: cancelled by mistake on stale step view, no checkpoint lost; replaced by run #32 |
+| 49158773679 | success | run #32: ford18 ROM built and published, release ford18-20261213-32, signed with release key, OTA JSON updated |
 
 ## How it works
 
