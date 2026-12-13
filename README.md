@@ -3,6 +3,11 @@
 Automated LineageOS build pipeline for the two Amazon Fire 7 tablets, running
 entirely on free, standard GitHub-hosted Actions runners.
 
+> **Disclaimer:** Unofficial project, not affiliated with Amazon, MediaTek or
+> LineageOS. Flashing firmware can brick your device — use at your own risk,
+> without any warranty. Proprietary Amazon/MediaTek blobs and HALs are not
+> distributed here; the Linux kernel is GPL-2.0. See [LICENSE](LICENSE).
+
 | Device | Model | SoC | Kernel | Target | Android |
 |---|---|---|---|---|---|
 | `ford` | Fire 7 (5th gen, 2015) | MT8127 | 3.10 | LineageOS 14.1 (boots; 18.1 next) | 7.1.2 |
