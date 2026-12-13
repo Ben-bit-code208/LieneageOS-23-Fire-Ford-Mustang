@@ -33,7 +33,7 @@ sudo rm -rf \
     /usr/lib/google-cloud-sdk /opt/google-cloud-sdk \
     /home/runner/.rustup /home/runner/.cargo \
     /usr/local/julia* /opt/R /usr/local/lib/R \
-    /snap /var/lib/snapd
+    /snap /var/lib/snapd || true
 sudo apt-get clean
 # Preinstalled docker images are dead weight; the build image is built fresh.
 docker system prune -af --volumes >/dev/null 2>&1 || true
