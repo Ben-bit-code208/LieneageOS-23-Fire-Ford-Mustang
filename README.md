@@ -60,6 +60,7 @@ Runs so far (kept for traceability):
 | 49102346937 | failed | run #15: ensure-product used device name ford18 instead of product_out ford |
 | 49104633163 | failed | run #16: signing keys inherited twice, duplicate PRODUCT_DEFAULT_DEV_CERTIFICATE |
 | 49107063109 | failed | run #17: missing platform key in lineage-priv key set |
+| 49110122360 | failed | run #18: missing testkey in lineage-priv key set |
 
 ## How it works
 
