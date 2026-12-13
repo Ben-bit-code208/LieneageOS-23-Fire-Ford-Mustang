@@ -94,9 +94,13 @@ jobs:
           bash scripts/sync-source.sh 2>&1 | tee "$LOG_DIR/04-sync-source.log"
 
       - name: Fetch pinned device projects (depth 1)
+        env:
+          RELEASE_KEY_PEM: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') && secrets.RELEASE_KEY_PEM || '' }}
+          RELEASE_KEY_X509: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') && secrets.RELEASE_KEY_X509 || '' }}
         run: |
           set -o pipefail
           bash scripts/fetch-projects.sh 2>&1 | tee "$LOG_DIR/05-fetch-projects.log"
+          bash scripts/inject-signing.sh 2>&1 | tee "$LOG_DIR/05b-inject-signing.log"
 
       - name: Apply device patches
         run: |
