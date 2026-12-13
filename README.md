@@ -5,18 +5,21 @@ entirely on free, standard GitHub-hosted Actions runners.
 
 | Device | Model | SoC | Kernel | Target | Android |
 |---|---|---|---|---|---|
-| `ford` | Fire 7 (5th gen, 2015) | MT8127 | 3.10 | LineageOS 14.1 | 7.1.2 |
-| `mustang` | Fire 7 (9th gen, 2019) | MT8163 | 4.9.117 | LineageOS 18.1 | 11 |
+| `ford` | Fire 7 (5th gen, 2015) | MT8127 | 3.10 | LineageOS 14.1 (boots; 18.1 next) | 7.1.2 |
+| `mustang` | Fire 7 (9th gen, 2019) | MT8163 | 4.9.117 | LineageOS 18.1 (19.1 next) | 11 |
 
-The repository name says "23". LineageOS 23 (Android 16) is not buildable for
-either tablet: `ford` runs kernel 3.10 and is 32-bit only, below the kernel 4.9
-floor LineageOS 19+ needs for eBPF, and no `mustang` device tree newer than
-18.1 exists. The reasoning and the sources are in
-[`docs/BUILD-PLAN.md`](docs/BUILD-PLAN.md) §1.
+The repository name says "23": LineageOS 23 (Android 16) is the long-term
+experiment goal for both tablets, approached in stages. For `ford`, an
+unofficial LineageOS 18.1 port (Android 11, kernel 3.10.108 with backports,
+repartitioning for a vendor partition) exists since November 2026 and is the
+next target. For `mustang`, no device tree newer than 18.1 exists yet, but the
+sister device `karnak` (same MT8163) has branches up to lineage-22.2/23.2;
+the next target is 19.1, which first needs kernel eBPF enabled.
 
 ## Status
 
-**No ROM has been produced yet. Nothing in this repository is claimed to boot.**
+**`ford` LineageOS 14.1 ROM built (run #11) and confirmed booting to the
+setup screen on a real device (2026-12-13). `mustang` is not yet built.**
 See `docs/BUILD-PLAN.md` §8 for the full verification log.
 
 Verified so far (all from real workflow runs in this repository):
