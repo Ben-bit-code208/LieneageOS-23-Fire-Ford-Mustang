@@ -1,0 +1,31 @@
+Custom License — LineageOS build pipeline for Amazon Fire 7 (ford / mustang)
+
+Copyright (c) 2026 Ben-bit-code208
+
+1. Scope
+This license covers only the original scripts, workflows and documentation
+in this repository. It does not cover:
+- proprietary binaries, blobs and HALs by Amazon, MediaTek or other third
+  parties, which are not distributed with this repository and remain the
+  property of their respective owners;
+- the Linux kernel, which is licensed under the GNU General Public License
+  version 2 (GPL-2.0);
+- LineageOS, AOSP and other upstream projects, which keep their own licenses.
+
+2. Permission
+You may copy and use the covered material for your own purposes.
+
+3. Redistribution
+Redistribution is permitted only through this repository. Mirroring,
+republishing or redistributing the covered material through unofficial
+sources is not permitted.
+
+4. Contributions
+Contributions are accepted only as pull requests to this repository.
+By submitting a pull request you agree that your contribution is licensed
+under these same terms.
+
+5. Disclaimer
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. FLASHING
+FIRMWARE CAN BRICK YOUR DEVICE. USE AT YOUR OWN RISK. THE AUTHOR IS NOT
+LIABLE FOR ANY DAMAGE, DATA LOSS OR DEVICE FAILURE RESULTING FROM ITS USE.
