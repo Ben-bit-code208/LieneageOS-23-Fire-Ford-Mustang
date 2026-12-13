@@ -13,7 +13,7 @@ KEYDIR="$ROOT/vendor/lineage-priv/keys"
 mkdir -p "$KEYDIR"
 printf '%s\n' "$RELEASE_KEY_X509" > "$KEYDIR/releasekey.x509.pem"
 printf '%s\n' "$RELEASE_KEY_PEM" > "$KEYDIR/releasekey.pem"
-openssl pkcs8 -topk8 -nocrypt -in "$KEYDIR/releasekey.pem" -out "$KEYDIR/releasekey.pk8"
+openssl pkcs8 -topk8 -nocrypt -in "$KEYDIR/releasekey.pem" -out "$KEYDIR/releasekey.pk8" -outform DER
 rm -f "$KEYDIR/releasekey.pem"
 # Lineage common config expects a full key set in vendor/lineage-priv/keys
 # (build #17 failed missing platform.x509.pem), so copy the release key
