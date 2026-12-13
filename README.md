@@ -43,7 +43,7 @@ Verified so far (all from real workflow runs in this repository):
   a recorded reason
 * the mt8127 `frameworks/av` patches apply cleanly to the current `cm-14.1` tip
 
-Runs so far (all failures, kept for traceability):
+Runs so far (kept for traceability):
 
 | Run | Result | Cause |
 |---|---|---|
@@ -51,6 +51,9 @@ Runs so far (all failures, kept for traceability):
 | 48617397617 | cancelled | `repo` was asked to fetch SHA-pinned forks and started downloading 669 GB of history |
 | 48620048485 | cancelled | `ford` was configured for full-history sync; depth-1 sync is the measured configuration |
 | 48621548494 | failed in build step | container never received `$WORKSPACE`, so the entry point resolved to `/.ci/run-build.sh` (rc=127) |
+| 49012183169 | failed | run #9, pre-review-fix stand |
+| 49013738842 | failed | run #10: WebView APK was a Git LFS pointer, SignApk ZipException; log artifacts missing (unreadable Jack logs) |
+| 49038532962 | **success** | run #11: ford LineageOS 14.1 ROM built, flashed and confirmed booting to setup on a real 16 GB device (2026-12-13) |
 
 ## How it works
 
