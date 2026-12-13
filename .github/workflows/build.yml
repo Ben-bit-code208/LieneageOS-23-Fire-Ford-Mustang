@@ -22,9 +22,10 @@ on:
         type: boolean
         default: true
       resume_run_id:
-      description: 'Resume checkpoint from this previous run ID'
-      type: string
-      default: ''
+          description: 'Resume checkpoint from this previous run ID'
+          required: false
+          type: string
+          default: ''
 
 concurrency:
   group: build-${{ inputs.device || 'ford' }}
