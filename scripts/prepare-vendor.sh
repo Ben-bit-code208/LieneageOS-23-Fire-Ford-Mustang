@@ -77,7 +77,7 @@ mkdir -p "$DUMP"
 log "dump size: $(du -sh "$DUMP" | cut -f1)"
 
 log "running the device tree's extract-files.sh against the dump"
-cd "$ROOT/device/amazon/$DEVICE" || exit 1
+cd "$ROOT/device/amazon/$(tgt .product_out)" || exit 1
 chmod +x extract-files.sh
 [[ -f setup-makefiles.sh ]] && chmod +x setup-makefiles.sh
 # 420 entries; the output is long, so keep only the failures plus the tail.
