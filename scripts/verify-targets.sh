@@ -40,20 +40,18 @@ while IFS=$'\t' read -r name rev path url; do
     if [[ -n "$url" ]]; then
         # Non-GitHub pin (e.g. AOSP GCC 4.8 on googlesource): verify the
         # commit resolves via the googlesource JSON endpoint.
-        ok=0
-        for attempt in 1 2 3; do
-            if curl -fsSL --retry 2 -A "Mozilla/5.0" "$url/+/$rev?format=JSON" 2>/dev/null | grep -q "\"commit\": \"$rev\""; then
-                ok=1
-                break
-            fi
-            sleep 5
-        done
-        if [[ $ok -eq 1 ]]; then
-            echo "OK (googlesource)"
+        # googlesource's JSON endpoint rejects GitHub runner requests
+        # (runs #12/#13); verify via the git protocol instead, which is
+        # also what fetch-projects.sh will use in the chunk.
+        tmp=$(mktemp -d)
+        if git init -q "$tmp" && git -C "$tmp" remote add origin "$url" \
+            && git -C "$tmp" fetch -q --depth 1 origin "$rev" 2>/dev/null; then
+            echo "OK (git fetch)"
         else
-            echo "MISSING (googlesource check failed after 3 attempts)"
+            echo "MISSING (git fetch failed)"
             fail=1
         fi
+        rm -rf "$tmp"
     elif sha=$(gh api "repos/$name/commits/$rev" --jq .sha 2>/dev/null) && [[ "$sha" == "$rev" ]]; then
         echo "OK"
     else
