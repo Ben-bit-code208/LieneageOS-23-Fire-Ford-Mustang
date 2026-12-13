@@ -51,5 +51,6 @@
       "repo": "frameworks/av",
       "dir": "device/amazon/mt8127-common/patches/frameworks/av"
     }
-  ]
+  ],
+  "updater_uri": "https://ben-bit-code208.github.io/LieneageOS-23-Fire-Ford-Mustang/ota/ford.json"
 }
