@@ -54,6 +54,7 @@ Runs so far (kept for traceability):
 | 49012183169 | failed | run #9, pre-review-fix stand |
 | 49013738842 | failed | run #10: WebView APK was a Git LFS pointer, SignApk ZipException; log artifacts missing (unreadable Jack logs) |
 | 49038532962 | **success** | run #11: ford LineageOS 14.1 ROM built, flashed and confirmed booting to setup on a real 16 GB device (2026-12-13) |
+| 49098098489 | failed | run #12: ford18 preflight could not verify the GCC 4.8 googlesource pin |
 
 ## How it works
 
