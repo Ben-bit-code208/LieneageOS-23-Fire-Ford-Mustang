@@ -65,6 +65,7 @@ Runs so far (kept for traceability):
 | 49131077099 | failed | run #26: updater URI exceeds 91 bytes in vendor.prop |
 | 49139410369 | failed | run #27: upstream removed cert f459871d.0 between chunks; stale ca-certificates intermediates left the resumed ninja graph referencing it |
 | 49142817609 | failed | run #28: same cert error; ninja graph itself stale, now also rm -f out/soong/build.ninja out/build*.ninja before mka |
+| 49145328454 | failed | run #29: runner disk full at 82% of resumed build, worker died, no checkpoint; now prune more toolchains/docker/darwin prebuilts and disk watchdog interrupts mka at <12 GB free to snapshot |
 
 ## How it works
 
