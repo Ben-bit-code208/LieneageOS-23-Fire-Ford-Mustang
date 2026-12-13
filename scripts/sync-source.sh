@@ -104,5 +104,5 @@ if (( free_gb < 35 )); then
 fi
 
 log "source tree size"
-du -sh "$ROOT" 2>/dev/null
+du -sh "$ROOT" 2>/dev/null || true
 disk_report
