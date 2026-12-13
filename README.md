@@ -64,6 +64,7 @@ Runs so far (kept for traceability):
 | 49113108700 | failed | run #20: pk8 in PEM instead of DER, SignApk parse error at 81% |
 | 49131077099 | failed | run #26: updater URI exceeds 91 bytes in vendor.prop |
 | 49139410369 | failed | run #27: upstream removed cert f459871d.0 between chunks; stale ca-certificates intermediates left the resumed ninja graph referencing it |
+| 49142817609 | failed | run #28: same cert error; ninja graph itself stale, now also rm -f out/soong/build.ninja out/build*.ninja before mka |
 
 ## How it works
 
