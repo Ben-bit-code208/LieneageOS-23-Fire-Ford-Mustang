@@ -79,6 +79,9 @@ if [ -x prebuilts/sdk/tools/jack-admin ]; then
     echo "jack server: reachable"
 fi
 
+# Build #27: upstream removed cert f459871d.0 between chunks; drop stale
+# ca-certificates intermediates so the resumed ninja graph is regenerated.
+rm -rf out/soong/.intermediates/system/ca-certificates
 echo "== mka bacon =="
 mka bacon -j"$JOBS"
 rc=$?
