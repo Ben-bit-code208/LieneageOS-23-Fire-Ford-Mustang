@@ -25,8 +25,18 @@ sudo rm -rf \
     /usr/local/share/powershell \
     /opt/pipx_bin /opt/pipx \
     /usr/local/go \
-    /usr/local/share/edge
+    /usr/local/share/edge \
+    /usr/share/swift \
+    /usr/local/share/boost \
+    /usr/share/miniconda \
+    /opt/mssql-tools18 /opt/mssql-tools \
+    /usr/lib/google-cloud-sdk /opt/google-cloud-sdk \
+    /home/runner/.rustup /home/runner/.cargo \
+    /usr/local/julia* /opt/R /usr/local/lib/R \
+    /snap /var/lib/snapd
 sudo apt-get clean
+# Preinstalled docker images are dead weight; the build image is built fresh.
+docker system prune -af --volumes >/dev/null 2>&1 || true
 endgroup
 
 group "installing snapshot tools"
