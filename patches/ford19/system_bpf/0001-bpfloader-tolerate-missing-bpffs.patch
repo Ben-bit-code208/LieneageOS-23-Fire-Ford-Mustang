@@ -14,17 +14,17 @@ Load failures for individual locations are likewise non-fatal.
 diff --git a/bpfloader/BpfLoader.cpp b/bpfloader/BpfLoader.cpp
 --- a/bpfloader/BpfLoader.cpp
 +++ b/bpfloader/BpfLoader.cpp
- @@ -114,22 +114,21 @@ void createSysFsBpfSubDir(const char* const prefix) {
-  int main() {
+@@ -114,22 +114,21 @@ void createSysFsBpfSubDir(const char* const prefix) {
+ int main() {
      // Load all ELF objects, create programs and maps, and pin them
 +    // ford19: legacy kernel without bpffs/eBPF must not block boot.
 +    if (access("/sys/fs/bpf", F_OK) != 0) {
 +        ALOGW("ford19: /sys/fs/bpf missing, continuing in legacy no-eBPF mode");
 +        android::base::SetProperty("bpf.progs_loaded", "1");
 +        return 0;
- +    }
-      for (const auto location : locations) {
-          createSysFsBpfSubDir(location.prefix);
++    }
+     for (const auto location : locations) {
+         createSysFsBpfSubDir(location.prefix);
          if (loadAllElfObjects(location.dir, location.prefix) != 0) {
 -            ALOGE("=== CRITICAL FAILURE LOADING BPF PROGRAMS FROM %s ===", location.dir);
 -            ALOGE("If this triggers reliably, you're probably missing kernel options or patches.");
@@ -33,17 +33,17 @@ diff --git a/bpfloader/BpfLoader.cpp b/bpfloader/BpfLoader.cpp
 -            ALOGE("--- DO NOT EXPECT SYSTEM TO BOOT SUCCESSFULLY ---");
 -            sleep(20);
 -            return 2;
- +            ALOGW("ford19: BPF load failed from %s, continuing without eBPF", location.dir);
-          }
++            ALOGW("ford19: BPF load failed from %s, continuing without eBPF", location.dir);
+         }
      }
    
-     if (android::base::SetProperty("bpf.progs_loaded", "1") == false) {
+         if (android::base::SetProperty("bpf.progs_loaded", "1") == false) {
 -        ALOGE("Failed to set bpf.progs_loaded property");
 -        return 1;
- +        ALOGW("Failed to set bpf.progs_loaded property, continuing");
++            ALOGW("Failed to set bpf.progs_loaded property, continuing");
      }
    
-      return 0;
+         return 0;
  }
 -- 
 2.43.0
