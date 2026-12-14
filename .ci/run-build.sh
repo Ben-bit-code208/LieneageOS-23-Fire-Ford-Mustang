@@ -103,5 +103,19 @@ WATCHDOG=$!
 mka bacon -j"$JOBS"
 rc=$?
 kill "$WATCHDOG" 2>/dev/null || true
+# ford18 only: build the repartition helper and pack the treble + stock-restore
+# ZIPs (Yanny57 device_amazon_mt8127-common/repartition/mkzips.sh) into
+# out/target/product/ford/, where collect-rom.sh picks them up for the release.
+# Runs after a successful bacon, still inside this chunk's timeout budget: if
+# it is cut off, rc != 0, the checkpoint is snapshotted and the next chunk
+# re-runs bacon (incremental) plus this step, so resume keeps working.
+if [ "$rc" -eq 0 ] && [ "${DEVICE:-}" = "ford18" ]; then
+    echo "== ford18: m ford_repart + mkzips.sh =="
+    rm -f out/target/product/ford/ford-repartition-*.zip
+    m ford_repart -j"$JOBS" && device/amazon/mt8127-common/repartition/mkzips.sh
+    rc=$?
+    echo "ford18 repartition exit code: $rc"
+    ls -lh out/target/product/ford/ford-repartition-*.zip || true
+fi
 echo "mka exit code: $rc"
 exit "$rc"
