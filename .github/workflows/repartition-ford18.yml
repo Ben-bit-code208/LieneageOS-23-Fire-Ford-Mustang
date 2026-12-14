@@ -120,7 +120,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p logs
-          bash scripts/build-in-container.sh 2>&1 | tee logs/repartition-build.log
+          GITHUB_OUTPUT="$PWD/logs/build-output.txt" bash scripts/build-in-container.sh 120 2>&1 | tee logs/repartition-build.log; cat logs/build-output.txt; grep -qx 'outcome=complete' logs/build-output.txt
 
       - name: Collect repartition ZIPs and update SHA256SUMS
         shell: bash
