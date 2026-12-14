@@ -30,6 +30,7 @@ while read -r spec; do
         || die "$repo is not a git checkout; cannot apply $dir"
     shopt -s nullglob
     patches=("$ROOT/$dir"/*.patch)
+        test ${#patches[@]} -gt 0 || patches=("$WORKSPACE/$dir"/*.patch)
     shopt -u nullglob
     (( ${#patches[@]} > 0 )) || die "no .patch files in $dir"
 
