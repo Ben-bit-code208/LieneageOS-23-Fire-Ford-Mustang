@@ -24,8 +24,8 @@ diff --git a/bpfloader/BpfLoader.cpp b/bpfloader/BpfLoader.cpp
 +        return 0;
 +    }
      for (const auto location : locations) {
-         createSysFsBpfSubDir(location.prefix);
-         if (loadAllElfObjects(location.dir, location.prefix) != 0) {
+             createSysFsBpfSubDir(location.prefix);
+             if (loadAllElfObjects(location.dir, location.prefix) != 0) {
 -            ALOGE("=== CRITICAL FAILURE LOADING BPF PROGRAMS FROM %s ===", location.dir);
 -            ALOGE("If this triggers reliably, you're probably missing kernel options or patches.");
 -            ALOGE("If this triggers randomly, you might be hitting some memory allocation "
@@ -35,15 +35,15 @@ diff --git a/bpfloader/BpfLoader.cpp b/bpfloader/BpfLoader.cpp
 -            return 2;
 +            ALOGW("ford19: BPF load failed from %s, continuing without eBPF", location.dir);
          }
-     }
+     }            
    
-         if (android::base::SetProperty("bpf.progs_loaded", "1") == false) {
+     if (android::base::SetProperty("bpf.progs_loaded", "1") == false) {
 -        ALOGE("Failed to set bpf.progs_loaded property");
 -        return 1;
 +            ALOGW("Failed to set bpf.progs_loaded property, continuing");
      }
    
-         return 0;
+     return 0;
  }
 -- 
 2.43.0
