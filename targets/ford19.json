@@ -33,7 +33,7 @@
     { "dir": "device/amazon/mt8127-common/patches/packages/modules/NetworkStack", "repo": "packages/modules/NetworkStack" },
     { "dir": "device/amazon/mt8127-common/patches/system/bt", "repo": "system/bt" },
     { "dir": "device/amazon/mt8127-common/patches/system/keymaster", "repo": "system/keymaster" , "exclude": ["0001-keymaster-Fix-the-auth-token-size-check.patch"]},
-    { "dir": "device/amazon/mt8127-common/patches/system/libhidl", "repo": "system/libhidl" },
+    { "dir": "device/amazon/mt8127-common/patches/system/libhidl", "repo": "system/libhidl" , "fuzz": 3},
     { "dir": "patches/ford19/system_bpf", "repo": "system/bpf" },
         { "dir": "patches/ford19/system_netd", "repo": "system/netd" },
         { "dir": "patches/ford19/system_core", "repo": "system/core" },
