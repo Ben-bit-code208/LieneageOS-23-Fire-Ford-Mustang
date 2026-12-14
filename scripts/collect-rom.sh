@@ -62,6 +62,21 @@ cp -v "$ZIP" "$DEST/"
 for img in boot.img recovery.img vendor.img dtbo.img vbmeta.img; do
     [[ -f "$OUT/$img" ]] && cp -v "$OUT/$img" "$DEST/"
 done
+# ford18 only: the repartition ZIPs built by run-build.sh (mkzips.sh) must
+# ship with the ROM and be covered by SHA256SUMS below, so copy them into
+# $DEST before hashing. Fail loudly instead of publishing a ford18 release
+# that users cannot repartition with.
+if [[ "$DEVICE" == "ford18" ]]; then
+    shopt -s nullglob
+    treble_zips=( "$OUT"/ford-repartition-treble-*.zip )
+    stock_zips=( "$OUT"/ford-repartition-stock-*.zip )
+    shopt -u nullglob
+    if [[ ${#treble_zips[@]} -ne 1 || ${#stock_zips[@]} -ne 1 ]]; then
+        echo "built=false" >> "${GITHUB_OUTPUT:-/dev/null}"
+        die "ford18 repartition ZIPs missing/ambiguous in $OUT (treble=${#treble_zips[@]} stock=${#stock_zips[@]}); expected exactly one ford-repartition-treble-YYYYMMDD.zip and one ford-repartition-stock-YYYYMMDD.zip"
+    fi
+    cp -v "${treble_zips[@]}" "${stock_zips[@]}" "$DEST/"
+fi
 cp "$WORKSPACE/docs/INSTALL-$DEVICE.md" "$DEST/INSTALL-$DEVICE.md" 2>/dev/null \
     || warn "no docs/INSTALL-$DEVICE.md to attach"
 
