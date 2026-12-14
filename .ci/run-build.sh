@@ -56,6 +56,7 @@ lunch "$LUNCH" || exit 1
 # cm-14.1 compiles with Jack. It needs a fixed heap and a writable HOME
 # (/root inside the container). start-server exits 0 even when the server is
 # unreachable, so probe it the same way the build does (curl + client
+
 # certificate) and fail now instead of ~40% into the build.
 if [ -x prebuilts/sdk/tools/jack-admin ]; then
     export JACK_SERVER_VM_ARGUMENTS="-Dfile.encoding=UTF-8 -XX:+TieredCompilation -Xmx4g"
@@ -84,7 +85,7 @@ fi
 rm -rf out/soong/.intermediates/system/ca-certificates
 # Build #28: same cert error; ninja graph itself stale
 rm -f out/soong/build.ninja out/build*.ninja
-echo "== mka bacon =="
+if [ "${REPART_ONLY:-0}" = "1" ]; then echo "== repartition only (REPART_ONLY=1, skipping mka bacon) =="; else echo "== mka bacon =="; fi
 df -h / | tail -1
 # Run #29: the runner disk filled during the build, the worker died and no
 # checkpoint was saved. Watch free space and interrupt mka gracefully while
@@ -100,7 +101,7 @@ df -h / | tail -1
     done
 ) &
 WATCHDOG=$!
-mka bacon -j"$JOBS"
+if [ "${REPART_ONLY:-0}" = "1" ]; then true; else mka bacon -j"$JOBS"; fi
 rc=$?
 kill "$WATCHDOG" 2>/dev/null || true
 # ford18 only: build the repartition helper and pack the treble + stock-restore
