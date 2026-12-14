@@ -15,24 +15,24 @@ diff --git a/server/TrafficController.cpp b/server/TrafficController.cpp
 --- a/server/TrafficController.cpp
 +++ b/server/TrafficController.cpp
 @@ -256,10 +256,17 @@ Status TrafficController::start() {
-      * if the socket no longer exist
-      */
- 
--RETURN_IF_NOT_OK(initMaps());
-+// ford19: tolerate missing bpffs/eBPF on legacy kernel, stay in legacy mode.
-+if (auto s = initMaps(); !isOk(s)) {
-+    ALOGW("ford19: initMaps failed (%s), legacy no-eBPF mode", toString(s).c_str());
-+    return netdutils::status::ok;
-+}
- 
--RETURN_IF_NOT_OK(initPrograms());
-+if (auto s = initPrograms(); !isOk(s)) {
-+    ALOGW("ford19: initPrograms failed (%s), legacy no-eBPF mode", toString(s).c_str());
-+    return netdutils::status::ok;
-+}
- 
-     // Fetch the list of currently-existing interfaces. At this point NetlinkHandler is
-     // already running, so it will call addInterface() when any new interface appears.
-     std::map<std::string, uint32_t> ifacePairs;
+       * if the socket no longer exist
+       */
+  
+-    RETURN_IF_NOT_OK(initMaps());
++    // ford19: tolerate missing bpffs/eBPF on legacy kernel, stay in legacy mode.
++    if (auto s = initMaps(); !isOk(s)) {
++        ALOGW("ford19: initMaps failed (%s), legacy no-eBPF mode", toString(s).c_str());
++        return netdutils::status::ok;
++    }
+  
+-    RETURN_IF_NOT_OK(initPrograms());
++    if (auto s = initPrograms(); !isOk(s)) {
++        ALOGW("ford19: initPrograms failed (%s), legacy no-eBPF mode", toString(s).c_str());
++        return netdutils::status::ok;
++    }
+  
+      // Fetch the list of currently-existing interfaces. At this point NetlinkHandler is
+      // already running, so it will call addInterface() when any new interface appears.
+      std::map<std::string, uint32_t> ifacePairs;
 -- 
 2.43.0
