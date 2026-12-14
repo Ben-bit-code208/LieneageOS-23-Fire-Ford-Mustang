@@ -23,7 +23,7 @@ diff --git a/bpfloader/BpfLoader.cpp b/bpfloader/BpfLoader.cpp
 +        android::base::SetProperty("bpf.progs_loaded", "1");
 +        return 0;
 +    }
-     for (const auto& location : locations) {
+     for (const auto location : locations) {
          createSysFsBpfSubDir(location.prefix);
          if (loadAllElfObjects(location.dir, location.prefix) != 0) {
 -            ALOGE("=== CRITICAL FAILURE LOADING BPF PROGRAMS FROM %s ===", location.dir);
