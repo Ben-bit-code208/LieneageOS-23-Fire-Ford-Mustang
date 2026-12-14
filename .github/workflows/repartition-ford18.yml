@@ -151,7 +151,7 @@ jobs:
           (cd release-assets && sha256sum -c SHA256SUMS)
 
       - name: Upload repartition artifact
-        uses: actions/upload-artifact@cf430e030dddb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v4
         with:
           name: ford18-repartition-${{ steps.release.outputs.tag }}
           path: |
@@ -182,7 +182,7 @@ jobs:
 
       - name: Upload logs artifact
         if: always()
-        uses: actions/upload-artifact@cf430e030dddb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v4
         with:
           name: logs-repartition-ford18-${{ github.run_id }}
           path: logs/
