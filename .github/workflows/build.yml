@@ -15,7 +15,7 @@ on:
       device:
         description: "Target device"
         type: choice
-        options: [ford, mustang, ford18]
+        options: [ford, mustang, ford18, ford19]
         default: ford
       publish_release:
         description: "Create a GitHub release with the ROM"
