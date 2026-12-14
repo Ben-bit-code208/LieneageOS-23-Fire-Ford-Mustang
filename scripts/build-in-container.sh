@@ -52,6 +52,7 @@ docker run --rm \
     -e "WORKSPACE=$WORKSPACE" \
     -e "BUILD_SCRIPT=$BUILD_SCRIPT" \
     -e "LUNCH=$LUNCH" \
+    -e "DEVICE=$DEVICE" \
     -e "JOBS=$JOBS" \
     -e "ALLOW_MISSING_DEPENDENCIES=$(tgt .allow_missing_dependencies)" \
     -e "ROOT=$ROOT" \
