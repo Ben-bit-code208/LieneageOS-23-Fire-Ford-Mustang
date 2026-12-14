@@ -61,9 +61,13 @@ while read -r spec; do
     # Pruned trees (prune_repo) have no project .git: git -C would find the
     # pruned top-level repo instead and report everything dirty, and git am
     # cannot work there. Apply the patches directly with patch(1).
+    # A target may allow context fuzz for inherited patches whose hunk
+    # context drifted in its branch (ford19: 19.1 inserted getMutex()
+    # before GrallocLoader::add(), breaking hardware/interfaces 0005).
+    # Default 0 keeps exact matching (ford18).
     if [[ ! -e "$ROOT/$repo/.git" ]]; then
         for patch in "${patches[@]}"; do
-            patch -d "$ROOT/$repo" -p1 --forward < "$patch" \
+            patch -d "$ROOT/$repo" -p1 --forward --fuzz="$(jq -r '.fuzz // 0' <<<"$spec")" < "$patch" \
                 || die "failed to apply $(basename "$patch") to $repo"
         done
         log "applied ${#patches[@]} patch(es) to $repo (pruned tree, patch -p1)"
