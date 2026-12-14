@@ -55,7 +55,7 @@ while read -r spec; do
         (( ${#patches[@]} - ${#kept[@]} == ${#exclude[@]} )) \
             || die "exclude list for $repo does not match patches in $dir"
         patches=("${kept[@]}")
-        (( ${#patches[@]} > 0 )) || die "all patches in $dir excluded for $repo"
+        
     fi
 
     # Pruned trees (prune_repo) have no project .git: git -C would find the
