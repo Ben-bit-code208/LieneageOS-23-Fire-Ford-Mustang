@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ben <Ben-bit-code208@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 17:00:00 +0100
+Subject: [PATCH] ford19: init keep SELinux permissive
+
+Legacy ford/mustang vendor policy (18.1 tree) is not enforcing-ready
+on 19.1. Force permissive in init regardless of build variant or
+androidboot.selinux, so bring-up is not blocked by avc denials.
+Revisit before any enforcing attempt; do not ship permissive blindly.
+---
+ init/selinux.cpp | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/init/selinux.cpp b/init/selinux.cpp
+--- a/init/selinux.cpp
++++ b/init/selinux.cpp
+@@ -116,7 +116,9 @@ EnforcingStatus StatusFromProperty() {
+ bool IsEnforcing() {
++    // ford19: keep SELinux permissive during 19.1 bring-up (legacy policy).
++    // StatusFromProperty() is still evaluated to avoid unused-function errors.
+     if (ALLOW_PERMISSIVE_SELINUX) {
+-        return StatusFromProperty() == SELINUX_ENFORCING;
++        return StatusFromProperty() == SELINUX_ENFORCING && false;
+     }
+-    return true;
++    return false;
+ }
+ 
+-- 
+2.43.0
