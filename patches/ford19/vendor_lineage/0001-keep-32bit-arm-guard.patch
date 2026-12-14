@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ben <Ben-bit-code208@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 17:00:00 +0100
+Subject: [PATCH] ford19: keep 32-bit arm, fail on arm64
+
+ford/mustang (MT8127) is 32-bit only; the inherited 18.1 device tree
+sets TARGET_ARCH=arm. Guard against an accidental arm64 product
+config silently dropping 32-bit vendor blobs: fail early instead.
+---
+ config/common.mk | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/config/common.mk b/config/common.mk
+--- a/config/common.mk
++++ b/config/common.mk
+@@ -219,6 +219,11 @@ PRODUCT_PACKAGE_OVERLAYS += vendor/crowdin/overlay
+ include vendor/lineage/config/version.mk
+ 
+ -include vendor/lineage-priv/keys/keys.mk
+ 
+ -include $(WORKSPACE)/build_env/image-auto-bits.mk
+ -include vendor/lineage/config/partner_gms.mk
++
++# ford19: keep 32-bit arm only (MT8127, legacy vendor blobs).
++ifeq ($(TARGET_ARCH),arm64)
++$(error ford19 must stay 32-bit arm, TARGET_ARCH=arm64 is not supported)
++endif
+-- 
+2.43.0
