@@ -13,7 +13,15 @@
   "lunch": "lineage_ford-userdebug",
   "name": "Amazon Fire 7 (5th gen, 2015) LineageOS 19.1 experiment - preparation only, do not build yet",
   "patches": [
-    { "dir": "device/amazon/mt8127-common/patches/frameworks/av", "repo": "frameworks/av" },
+    {
+      "dir": "device/amazon/mt8127-common/patches/frameworks/av",
+      "repo": "frameworks/av",
+      "exclude": [
+        "0003-CameraClient-Support-legacy-MediaTek-HAL1-blobs.patch",
+        "0004-CameraClient-Deliver-the-HDR-result-of-MediaTek-HDR-.patch",
+        "0005-CameraHardwareInterface-Survive-a-dead-camera-provid.patch"
+      ]
+    },
     { "dir": "device/amazon/mt8127-common/patches/hardware/interfaces", "repo": "hardware/interfaces" },
     { "dir": "device/amazon/mt8127-common/patches/packages/apps/AudioFX", "repo": "packages/apps/AudioFX" },
     { "dir": "device/amazon/mt8127-common/patches/packages/modules/NetworkStack", "repo": "packages/modules/NetworkStack" },
