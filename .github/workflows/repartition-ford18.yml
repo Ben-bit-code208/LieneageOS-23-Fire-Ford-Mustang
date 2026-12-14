@@ -1,0 +1,190 @@
+name: repartition-ford18
+
+# Standalone fast job: build only the ford18 repartition ZIPs
+# (lunch lineage_ford-userdebug, m ford_repart, mkzips.sh via
+# REPART_ONLY=1 in .ci/run-build.sh) and attach them to the newest
+# ford18-* LineageOS 18.1 release. No mka bacon, no signing secrets.
+# The full ford18 CI build keeps its own repartition step unchanged.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "ford18-* release tag (empty = newest ford18-* release)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: repartition-ford18
+  cancel-in-progress: false
+
+jobs:
+  repartition:
+    name: ford18 repartition ZIPs
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    env:
+      DEVICE: ford18
+      REPART_ONLY: "1"
+      GH_TOKEN: ${{ github.token }}
+      INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Determine newest ford18 release and verify LineageOS 18.1
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$INPUT_RELEASE_TAG"
+          if [ -z "$tag" ]; then
+            tag=$(gh release list --limit 100 --json tagName,isDraft,publishedAt \
+              --jq '[.[] | select(.isDraft == false and (.tagName | startswith("ford18-")))] | sort_by(.publishedAt) | last | .tagName // empty')
+          fi
+          if [ -z "$tag" ]; then
+            echo "::error::No ford18-* release found"
+            exit 1
+          fi
+          case "$tag" in
+            ford18-*) ;;
+            *) echo "::error::Release $tag is not a ford18-* release"; exit 1 ;;
+          esac
+          assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          echo "Release: $tag"
+          echo "Assets:"
+          printf '%s\n' "$assets"
+          if printf '%s\n' "$assets" | grep -Eq '^lineage-14(\.|-)'; then
+            echo "::error::Release $tag is a LineageOS 14.x image; not attaching repartition ZIPs"
+            exit 1
+          fi
+          if ! printf '%s\n' "$assets" | grep -Eq '^lineage-18\.1-.*\.zip$'; then
+            echo "::error::Release $tag has no lineage-18.1-*.zip asset; aborting"
+            exit 1
+          fi
+          immutable=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.immutable // false')
+          if [ "$immutable" = "true" ]; then
+            echo "::error::Release $tag is immutable; disable release immutability in repo Settings first"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Download release assets
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          gh release download "$TAG" --dir release-assets
+          ls -lh release-assets
+          if [ -f release-assets/SHA256SUMS ]; then
+            (cd release-assets && sha256sum -c SHA256SUMS)
+          fi
+
+      - name: Reclaim runner disk
+        shell: bash
+        run: bash scripts/prune-runner.sh
+
+      - name: Prepare workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/android" "$HOME/state" logs
+          git config --global user.email "ci@users.noreply.github.com"
+          git config --global user.name "CI"
+          df -h /
+
+      - name: Sync ford18 sources
+        shell: bash
+        run: bash scripts/sync-source.sh
+
+      - name: Fetch device projects (no signing)
+        shell: bash
+        run: bash scripts/fetch-projects.sh
+
+      - name: Apply patches, ensure product and vendor
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/apply-patches.sh
+          bash scripts/ensure-product.sh
+          bash scripts/prepare-vendor.sh
+
+      - name: Build repartition ZIPs only (no bacon)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p logs
+          bash scripts/build-in-container.sh 2>&1 | tee logs/repartition-build.log
+
+      - name: Collect repartition ZIPs and update SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$HOME/android/out/target/product/ford"
+          mkdir -p repartition
+          shopt -s nullglob
+          treble=("$out"/ford-repartition-treble-*.zip)
+          stock=("$out"/ford-repartition-stock-*.zip)
+          if [ "${#treble[@]}" -ne 1 ] || [ "${#stock[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one treble and one stock repartition ZIP in $out"
+            ls -lh "$out" || true
+            exit 1
+          fi
+          cp -v "${treble[0]}" "${stock[0]}" repartition/
+          if [ -f release-assets/SHA256SUMS ]; then
+            cp release-assets/SHA256SUMS repartition/SHA256SUMS
+          else
+            : > repartition/SHA256SUMS
+          fi
+          grep -vE 'ford-repartition-(treble|stock)-[^ ]*\.zip$| SHA256SUMS$' repartition/SHA256SUMS > repartition/SHA256SUMS.tmp || true
+          mv repartition/SHA256SUMS.tmp repartition/SHA256SUMS
+          (cd repartition && sha256sum ford-repartition-treble-*.zip ford-repartition-stock-*.zip >> SHA256SUMS)
+          sort -k2 -o repartition/SHA256SUMS repartition/SHA256SUMS
+          cat repartition/SHA256SUMS
+          cp -v repartition/ford-repartition-*.zip repartition/SHA256SUMS release-assets/
+          (cd release-assets && sha256sum -c SHA256SUMS)
+
+      - name: Upload repartition artifact
+        uses: actions/upload-artifact@cf430e030dddb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ford18-repartition-${{ steps.release.outputs.tag }}
+          path: |
+            repartition/ford-repartition-treble-*.zip
+            repartition/ford-repartition-stock-*.zip
+            repartition/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach repartition ZIPs to release
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" \
+            repartition/ford-repartition-treble-*.zip \
+            repartition/ford-repartition-stock-*.zip \
+            repartition/SHA256SUMS \
+            --clobber
+          echo "Release $TAG assets now:"
+          gh release view "$TAG" --json assets --jq '.assets[].name'
+
+      - name: Collect logs
+        if: always()
+        shell: bash
+        run: bash scripts/collect-logs.sh || true
+
+      - name: Upload logs artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030dddb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: logs-repartition-ford18-${{ github.run_id }}
+          path: logs/
+          if-no-files-found: ignore
+          retention-days: 14
