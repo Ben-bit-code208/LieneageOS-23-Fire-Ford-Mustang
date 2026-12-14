@@ -34,6 +34,30 @@ while read -r spec; do
     shopt -u nullglob
     (( ${#patches[@]} > 0 )) || die "no .patch files in $dir"
 
+    # A target may exclude inherited patches whose upstream files are gone
+    # in its branch (ford19: 19.1 removed the HAL1 CameraClient and
+    # CameraHardwareInterface that 18.1 still had). "exclude" lists exact
+    # .patch basenames; targets without it (ford18) keep every patch.
+    mapfile -t exclude < <(jq -r '.exclude[]? // empty' <<<"$spec")
+    if (( ${#exclude[@]} > 0 )); then
+        kept=()
+        for patch in "${patches[@]}"; do
+            skip=0
+            for name in "${exclude[@]}"; do
+                [[ "$(basename "$patch")" == "$name" ]] && skip=1
+            done
+            if (( skip )); then
+                log "skipping excluded patch $(basename "$patch") for $repo"
+            else
+                kept+=("$patch")
+            fi
+        done
+        (( ${#patches[@]} - ${#kept[@]} == ${#exclude[@]} )) \
+            || die "exclude list for $repo does not match patches in $dir"
+        patches=("${kept[@]}")
+        (( ${#patches[@]} > 0 )) || die "all patches in $dir excluded for $repo"
+    fi
+
     # Pruned trees (prune_repo) have no project .git: git -C would find the
     # pruned top-level repo instead and report everything dirty, and git am
     # cannot work there. Apply the patches directly with patch(1).
