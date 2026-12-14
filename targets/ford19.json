@@ -1,0 +1,41 @@
+{
+  "abi": "armeabi-v7a",
+  "allow_missing_dependencies": true,
+  "android": "12",
+  "arch": "arm",
+  "chunk_minutes": 260,
+  "container": ".ci/Dockerfile.ford18",
+  "container_tag": "lineage-build:ford18",
+  "device": "ford19",
+  "jobs": 4,
+  "kernel": "3.10.108",
+  "lineage_branch": "lineage-19.1",
+  "lunch": "lineage_ford-userdebug",
+  "name": "Amazon Fire 7 (5th gen, 2015) LineageOS 19.1 experiment - preparation only, do not build yet",
+  "patches": [
+    { "dir": "device/amazon/mt8127-common/patches/frameworks/av", "repo": "frameworks/av" },
+    { "dir": "device/amazon/mt8127-common/patches/hardware/interfaces", "repo": "hardware/interfaces" },
+    { "dir": "device/amazon/mt8127-common/patches/packages/apps/AudioFX", "repo": "packages/apps/AudioFX" },
+    { "dir": "device/amazon/mt8127-common/patches/packages/modules/NetworkStack", "repo": "packages/modules/NetworkStack" },
+    { "dir": "device/amazon/mt8127-common/patches/system/bt", "repo": "system/bt" },
+    { "dir": "device/amazon/mt8127-common/patches/system/keymaster", "repo": "system/keymaster" },
+    { "dir": "device/amazon/mt8127-common/patches/system/libhidl", "repo": "system/libhidl" }
+  ],
+  "product_out": "ford",
+  "prune_repo": true,
+  "release_notes": "EXPERIMENT / PREPARATION ONLY - NOT BUILDABLE OR FLASHABLE YET. LineageOS 19.1 (Android 12) experiment for the 2015 Fire 7 (ford), based on targets/ford18.json: same Yanny57 lineage-18.1 device/kernel/vendor pins, only the manifest branch is lineage-19.1. Known blockers: kernel 3.10.108 has no eBPF (Android 12 requires it; framework patch-out needed, e.g. bpfloader/netd), 32-bit userspace only (armeabi-v7a), SELinux permissive, WebView pinned to the old ES2 prebuilt, GCC 4.8 kernel toolchain. The listed patches are the inherited 18.1 patch dirs and still need porting to 19.1. Do not build or flash until the patch checklist in the PR is done and Ben approves.",
+  "shallow": true,
+  "shallow_projects": [
+    { "path": "device/amazon/ford", "repo": "Yanny57/device_amazon_ford", "revision": "611b2d4091ae2822a78f3015a8f6bf6c9a543275" },
+    { "path": "device/amazon/mt8127-common", "repo": "Yanny57/device_amazon_mt8127-common", "revision": "b752b5aa0c576461b680e7d458fe4314014eea61" },
+    { "path": "kernel/amazon/mt8127-common", "repo": "Yanny57/kernel_amazon_mt8127-common", "revision": "9e38cdd38cba7379d58fe192aec642060cd26f44" },
+    { "path": "vendor/amazon/ford", "repo": "Yanny57/vendor_amazon_ford", "revision": "ae93d23fb192a7c4a2ec511da562a76fa15bbd2c" },
+    { "path": "vendor/amazon/mt8127-common", "repo": "Yanny57/vendor_amazon_mt8127-common", "revision": "bd6ccb33e333046313e97c7e658573c5d1bedd7a" },
+    { "path": "prebuilts/gcc/linux-x86/arm/arm-eabi-4.8", "replace": true, "repo": "platform/prebuilts/gcc/linux-x86/arm/arm-eabi-4.8", "revision": "26e93f6af47f7bd3a9be65c102a5f45e19bfa38a", "url": "https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/arm/arm-eabi-4.8" },
+    { "path": "external/chromium-webview/prebuilt/arm", "replace": true, "repo": "LineageOS/android_external_chromium-webview_prebuilt_arm", "revision": "f547731aef7f92fed845d822d9fec66ddad04cd3" }
+  ],
+  "soc": "MediaTek MT8127",
+  "state_extra": [],
+  "updater_uri": "https://ben-bit-code208.github.io/LieneageOS-23-Fire-Ford-Mustang/ota/ford19.json",
+  "vendor_from_dump": null
+}
