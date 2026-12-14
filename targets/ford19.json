@@ -19,7 +19,11 @@
     { "dir": "device/amazon/mt8127-common/patches/packages/modules/NetworkStack", "repo": "packages/modules/NetworkStack" },
     { "dir": "device/amazon/mt8127-common/patches/system/bt", "repo": "system/bt" },
     { "dir": "device/amazon/mt8127-common/patches/system/keymaster", "repo": "system/keymaster" },
-    { "dir": "device/amazon/mt8127-common/patches/system/libhidl", "repo": "system/libhidl" }
+    { "dir": "device/amazon/mt8127-common/patches/system/libhidl", "repo": "system/libhidl" },
+    { "dir": "patches/ford19/system_bpf", "repo": "system/bpf" },
+        { "dir": "patches/ford19/system_netd", "repo": "system/netd" },
+        { "dir": "patches/ford19/system_core", "repo": "system/core" },
+        { "dir": "patches/ford19/vendor_lineage", "repo": "vendor/lineage" }
   ],
   "product_out": "ford",
   "prune_repo": true,
