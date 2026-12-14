@@ -22,7 +22,7 @@
         "0005-CameraHardwareInterface-Survive-a-dead-camera-provid.patch"
       ]
     },
-    { "dir": "device/amazon/mt8127-common/patches/hardware/interfaces", "repo": "hardware/interfaces" },
+    { "dir": "device/amazon/mt8127-common/patches/hardware/interfaces", "repo": "hardware/interfaces", "fuzz": 3 },
     { "dir": "device/amazon/mt8127-common/patches/packages/apps/AudioFX", "repo": "packages/apps/AudioFX" },
     { "dir": "device/amazon/mt8127-common/patches/packages/modules/NetworkStack", "repo": "packages/modules/NetworkStack" },
     { "dir": "device/amazon/mt8127-common/patches/system/bt", "repo": "system/bt" },
