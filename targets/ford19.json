@@ -29,7 +29,7 @@
         "0005-graphics-Keep-framebuffer-handles-imported-by-the-co.patch"
       ]
     },
-    { "dir": "device/amazon/mt8127-common/patches/packages/apps/AudioFX", "repo": "packages/apps/AudioFX", "fuzz": 3 },
+    { "dir": "device/amazon/mt8127-common/patches/packages/apps/AudioFX", "repo": "packages/apps/AudioFX", "exclude": ["0001-AudioFX-Let-devices-keep-speaker-effects-off-by-defa.patch"]},
     { "dir": "device/amazon/mt8127-common/patches/packages/modules/NetworkStack", "repo": "packages/modules/NetworkStack" },
     { "dir": "device/amazon/mt8127-common/patches/system/bt", "repo": "system/bt" },
     { "dir": "device/amazon/mt8127-common/patches/system/keymaster", "repo": "system/keymaster" },
