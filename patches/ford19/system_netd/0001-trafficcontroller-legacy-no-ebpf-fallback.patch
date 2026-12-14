@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ben <Ben-bit-code208@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 17:00:00 +0100
+Subject: [PATCH] ford19: TrafficController legacy no-eBPF fallback
+
+Kernel 3.10 on ford/mustang has no bpffs/cgroup-BPF. If initMaps or
+initPrograms fail, keep netd alive in legacy (iptables/qtaguid) mode
+instead of failing start(), so Connectivity/NetworkStats degrade
+gracefully instead of netd crash-looping.
+---
+ server/TrafficController.cpp | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/server/TrafficController.cpp b/server/TrafficController.cpp
+--- a/server/TrafficController.cpp
++++ b/server/TrafficController.cpp
+@@ -256,10 +256,17 @@ Status TrafficController::start() {
+      * if the socket no longer exist
+      */
+ 
+-RETURN_IF_NOT_OK(initMaps());
++// ford19: tolerate missing bpffs/eBPF on legacy kernel, stay in legacy mode.
++if (auto s = initMaps(); !isOk(s)) {
++    ALOGW("ford19: initMaps failed (%s), legacy no-eBPF mode", toString(s).c_str());
++    return netdutils::status::ok;
++}
+ 
+-RETURN_IF_NOT_OK(initPrograms());
++if (auto s = initPrograms(); !isOk(s)) {
++    ALOGW("ford19: initPrograms failed (%s), legacy no-eBPF mode", toString(s).c_str());
++    return netdutils::status::ok;
++}
+ 
+     // Fetch the list of currently-existing interfaces. At this point NetlinkHandler is
+     // already running, so it will call addInterface() when any new interface appears.
+     std::map<std::string, uint32_t> ifacePairs;
+-- 
+2.43.0
