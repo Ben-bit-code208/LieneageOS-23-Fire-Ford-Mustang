@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Ben <Ben-bit-code208@users.noreply.github.com>
+From: Ben-bit-code208
 Date: Mon, 14 Dec 2026 17:00:00 +0100
 Subject: [PATCH] ford19: TrafficController legacy no-eBPF fallback
 
@@ -14,25 +14,18 @@ gracefully instead of netd crash-looping.
 diff --git a/server/TrafficController.cpp b/server/TrafficController.cpp
 --- a/server/TrafficController.cpp
 +++ b/server/TrafficController.cpp
-@@ -256,10 +256,17 @@ Status TrafficController::start() {
-      * if the socket no longer exist
-      */
-  
+@@ -259,1 +259,5 @@ Status TrafficController::start() {
 -    RETURN_IF_NOT_OK(initMaps());
 +    // ford19: tolerate missing bpffs/eBPF on legacy kernel, stay in legacy mode.
 +    if (auto s = initMaps(); !isOk(s)) {
 +        ALOGW("ford19: initMaps failed (%s), legacy no-eBPF mode", toString(s).c_str());
 +        return netdutils::status::ok;
 +    }
-  
+@@ -261,1 +265,4 @@ Status TrafficController::start() {
 -    RETURN_IF_NOT_OK(initPrograms());
 +    if (auto s = initPrograms(); !isOk(s)) {
 +        ALOGW("ford19: initPrograms failed (%s), legacy no-eBPF mode", toString(s).c_str());
 +        return netdutils::status::ok;
 +    }
-  
-    // Fetch the list of currently-existing interfaces. At this point NetlinkHandler is
-    // already running, so it will call addInterface() when any new interface appears.
-     std::map<std::string, uint32_t> ifacePairs;
 -- 
 2.43.0
