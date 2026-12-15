@@ -35,9 +35,9 @@
     { "dir": "device/amazon/mt8127-common/patches/system/keymaster", "repo": "system/keymaster" , "exclude": ["0001-keymaster-Fix-the-auth-token-size-check.patch"]},
     { "dir": "device/amazon/mt8127-common/patches/system/libhidl", "repo": "system/libhidl" , "fuzz": 3},
     { "dir": "patches/ford19/system_bpf", "repo": "system/bpf" , "fuzz": 3},
-        { "dir": "patches/ford19/system_netd", "repo": "system/netd" },
-        { "dir": "patches/ford19/system_core", "repo": "system/core" },
-        { "dir": "patches/ford19/vendor_lineage", "repo": "vendor/lineage" }
+        { "dir": "patches/ford19/system_netd", "repo": "system/netd" , "fuzz": 3},
+        { "dir": "patches/ford19/system_core", "repo": "system/core" , "fuzz": 3},
+        { "dir": "patches/ford19/vendor_lineage", "repo": "vendor/lineage", "fuzz": 3 }
   ],
   "product_out": "ford",
   "prune_repo": true,
