@@ -167,8 +167,30 @@ jobs:
           set -o pipefail
           bash scripts/collect-rom.sh 2>&1 | tee "$LOG_DIR/12-collect-rom.log"
 
+      # Keenadu-IOC-Scan (Supply-Chain-Firmware-Malware) der gebauten
+      # ROM-Ausgabe, für alle Geräte/Chunks: nach Collect, vor dem
+      # ROM-Upload. Bei einem Fund schlägt der Schritt fehl; Upload ROM
+      # und Snapshot sind unten an steps.keenadu.outcome gekoppelt,
+      # das Log landet als eigenes Artefakt und im logs-Artefakt.
+      - name: Keenadu-IOC-Scan der ROM-Ausgabe
+        id: keenadu
+        env:
+          ROM_BUILT: ${{ steps.rom.outputs.built }}
+        run: |
+          set -o pipefail
+          bash scripts/check-keenadu.sh 2>&1 | tee "$LOG_DIR/12b-keenadu-scan.log"
+
+      - name: Keenadu-Scan-Log hochladen
+        if: ${{ always() && !cancelled() && steps.keenadu.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: keenadu-${{ inputs.device }}-chunk-${{ inputs.chunk }}-attempt-${{ github.run_attempt }}
+          path: logs/12b-keenadu-scan.log
+          retention-days: 30
+          if-no-files-found: ignore
+          overwrite: true
       - name: Upload ROM
-        if: ${{ !cancelled() && steps.rom.outputs.built == 'true' }}
+        if: ${{ !cancelled() && steps.rom.outputs.built == 'true' && steps.keenadu.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rom-${{ inputs.device }}
@@ -200,7 +222,7 @@ jobs:
       # or leave a stale checkpoint behind for the next chunk to restore.
       - name: Snapshot build state
         id: snapshot
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' && (steps.build.outputs.outcome == 'timeout' || steps.build.outputs.outcome == 'failed' || steps.build.outputs.outcome == 'complete') }}
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' && steps.keenadu.outcome == 'success' && (steps.build.outputs.outcome == 'timeout' || steps.build.outputs.outcome == 'failed' || steps.build.outputs.outcome == 'complete') }}
         run: |
           set -o pipefail
           bash scripts/state.sh save 2>&1 | tee "$LOG_DIR/13-snapshot-state.log"
@@ -359,6 +381,7 @@ jobs:
           BUILD_OUTCOME: ${{ steps.build.outputs.outcome }}
           BUILD_RC: ${{ steps.build.outputs.rc }}
           ROM_BUILT: ${{ steps.rom.outputs.built }}
+          KEENADU_RESULT: ${{ steps.keenadu.outputs.keenadu_result }}
           CHECKPOINT_RESTORED: ${{ steps.ckpt.outputs.exists }}
           CHECKPOINT_SAVED: ${{ steps.snapshot.outputs.checkpoint }}
         run: |
@@ -370,7 +393,8 @@ jobs:
             echo "|---|---|"
             echo "| build outcome | \`${BUILD_OUTCOME:-not run}\` (rc \`${BUILD_RC:-n/a}\`) |"
             echo "| ROM collected | \`${ROM_BUILT:-false}\` |"
-            echo "| checkpoint restored | \`${CHECKPOINT_RESTORED:-unknown}\` |"
+            echo "| Keenadu-IOC-Scan | \`${KEENADU_RESULT:-not run}\` (Log: logs/12b-keenadu-scan.log) |"
+          echo "| checkpoint restored | \`${CHECKPOINT_RESTORED:-unknown}\` |"
             echo "| checkpoint saved | \`${CHECKPOINT_SAVED:-false}\` |"
             echo "| logs artifact | \`logs-$DEVICE-chunk-${{ inputs.chunk }}-attempt-${{ github.run_attempt }}\` |"
             echo ""
