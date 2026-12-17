@@ -222,7 +222,7 @@ jobs:
       # or leave a stale checkpoint behind for the next chunk to restore.
       - name: Snapshot build state
         id: snapshot
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' && steps.keenadu.outcome == 'success' && (steps.build.outputs.outcome == 'timeout' || steps.build.outputs.outcome == 'failed' || steps.build.outputs.outcome == 'complete') }}
+        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' && steps.keenadu.outcome != 'failure' && (steps.build.outputs.outcome == 'timeout' || steps.build.outputs.outcome == 'failed' || steps.build.outputs.outcome == 'complete') }}
         run: |
           set -o pipefail
           bash scripts/state.sh save 2>&1 | tee "$LOG_DIR/13-snapshot-state.log"
