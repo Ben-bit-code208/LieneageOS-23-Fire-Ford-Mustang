@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install the private release key from CI secrets so builds are signed with
-# Ben's own key instead of the public AOSP test keys. Without the secrets
+# the maintainer's own key instead of the public AOSP test keys. Without the secrets
 # (PR/fork builds never receive them) the build stays test-key signed and
 # is marked unsigned, so it can never be published as an OTA update.
 source "$(dirname "$0")/lib.sh"

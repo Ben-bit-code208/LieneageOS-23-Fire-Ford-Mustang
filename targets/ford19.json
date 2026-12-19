@@ -41,7 +41,7 @@
   ],
   "product_out": "ford",
   "prune_repo": true,
-  "release_notes": "EXPERIMENT / PREPARATION ONLY - NOT BUILDABLE OR FLASHABLE YET. LineageOS 19.1 (Android 12) experiment for the 2015 Fire 7 (ford), based on targets/ford18.json: same Yanny57 lineage-18.1 device/kernel/vendor pins, only the manifest branch is lineage-19.1. Known blockers: kernel 3.10.108 has no eBPF (Android 12 requires it; framework patch-out needed, e.g. bpfloader/netd), 32-bit userspace only (armeabi-v7a), SELinux permissive, WebView pinned to the old ES2 prebuilt, GCC 4.8 kernel toolchain. The listed patches are the inherited 18.1 patch dirs and still need porting to 19.1. Do not build or flash until the patch checklist in the PR is done and Ben approves.",
+  "release_notes": "EXPERIMENT / PREPARATION ONLY - NOT BUILDABLE OR FLASHABLE YET. LineageOS 19.1 (Android 12) experiment for the 2015 Fire 7 (ford), based on targets/ford18.json: same Yanny57 lineage-18.1 device/kernel/vendor pins, only the manifest branch is lineage-19.1. Known blockers: kernel 3.10.108 has no eBPF (Android 12 requires it; framework patch-out needed, e.g. bpfloader/netd), 32-bit userspace only (armeabi-v7a), SELinux permissive, WebView pinned to the old ES2 prebuilt, GCC 4.8 kernel toolchain. The listed patches are the inherited 18.1 patch dirs and still need porting to 19.1. Do not build or flash until the patch checklist in the PR is done and Ben-bit-code208 approves.",
   "shallow": true,
   "shallow_projects": [
     { "path": "device/amazon/ford", "repo": "Yanny57/device_amazon_ford", "revision": "611b2d4091ae2822a78f3015a8f6bf6c9a543275" },
