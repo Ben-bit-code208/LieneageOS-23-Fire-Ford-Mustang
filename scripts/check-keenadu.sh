@@ -105,6 +105,26 @@ if [[ -n "${KEENADU_EXTRA_IOCS:-}" ]]; then
   printf '%s\n' "${KEENADU_EXTRA_IOCS//,/ }" | tr ' ' '\n' >> "$PATTERN"
 fi
 
+# AKClient/AKServer nur als eigenständiger Klassenname: legitime
+# Framework-Strings wie mWeakClient (DynamicSystemClient in
+# framework.jar, Run 50479968312) bzw. peakClientsCount enthalten
+# "akClient" nur als Teilstring und dürfen nicht auslösen. Alle
+# anderen IOCs (PriLauncher, C2-Domains/IPs, com.ak.* usw.) und die
+# MD5-Liste unten bleiben unverändert blockierend.
+grep -v -i -x -E 'AK(Client|Server)' "$PATTERN" > "$PATTERN.tmp" || true
+mv "$PATTERN.tmp" "$PATTERN"
+ioc_match_file() {
+  grep -a -i -q -F -f "$PATTERN" -- "$1" 2>/dev/null && return 0
+  grep -a -i -q -E '(^|[^A-Za-z])AK(Client|Server)' -- "$1" 2>/dev/null
+}
+ioc_hits_file() {
+  { grep -a -i -o -F -f "$PATTERN" -- "$1" 2>/dev/null || true
+    grep -a -i -o -E '(^|[^A-Za-z])AK(Client|Server)' -- "$1" 2>/dev/null | grep -a -i -o -E 'AK(Client|Server)' || true
+  } | sort -u | paste -sd, -
+}
+export PATTERN
+export -f ioc_match_file
+
 # Bekannte MD5s: trojanisierte libandroid_runtime.so und System-Apps
 # mit Keenadu-Loader (Securelist-IOC-Liste, Stand 17.02.2026).
 declare -A BAD_MD5=()
@@ -190,8 +210,8 @@ find "${roots[@]}" -type f \
   ! -iname '*.img' ! -iname '*.zip' ! -iname '*.br' ! -iname '*.dat' \
   ! -iname '*.bin' ! -iname '*.png' ! -iname '*.jpg' ! -iname '*.webp' \
   ! -iname '*.ttf' ! -iname '*.otf' -print0 2>/dev/null \
-  | xargs -0 -r grep -a -i -l -F -f "$PATTERN" -- 2>/dev/null | sort -u \
-  | while IFS= read -r f; do echo "IOC-String in: $f"; done > /tmp/keenadu-hits.txt
+  | xargs -0 -r bash -c 'for f in "$@"; do ioc_match_file "$f" && echo "$f"; done' _ 2>/dev/null | sort -u \
+  | while IFS= read -r f; do echo "IOC-String in: $f [$(ioc_hits_file "$f")]"; done > /tmp/keenadu-hits.txt
 cat /tmp/keenadu-hits.txt
 while IFS= read -r line; do
   [[ -n "$line" ]] && finding "$line"
@@ -204,11 +224,15 @@ if command -v unzip >/dev/null 2>&1; then
   scanned=0
   while IFS= read -r -d '' f; do
     scanned=$((scanned + 1))
-    if unzip -Z1 "$f" 2>/dev/null | grep -a -i -q -F -f "$PATTERN"; then
-      finding "IOC im Archivverzeichnis von: $f"
-    elif ( set +o pipefail; unzip -p "$f" 2>/dev/null | grep -a -i -q -F -f "$PATTERN" ); then
-      finding "IOC-String im entpackten Inhalt von: $f"
+    tmp_unpacked="$(mktemp)"; unzip -Z1 "$f" > "$tmp_unpacked" 2>/dev/null || true; if ioc_match_file "$tmp_unpacked"; then
+      finding "IOC im Archivverzeichnis von: $f [$(ioc_hits_file "$tmp_unpacked")]"
+    else
+      unzip -p "$f" > "$tmp_unpacked" 2>/dev/null || true
+      if ioc_match_file "$tmp_unpacked"; then
+        finding "IOC-String im entpackten Inhalt von: $f [$(ioc_hits_file "$tmp_unpacked")]"
+      fi
     fi
+    rm -f "$tmp_unpacked"
   done < <(find "${roots[@]}" -type f \( -iname '*.apk' -o -iname '*.apex' \
     -o -iname '*.jar' \) -print0 2>/dev/null)
   echo "$scanned Archive entpackt geprüft."
