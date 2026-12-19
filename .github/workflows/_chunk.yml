@@ -93,6 +93,17 @@ jobs:
           set -o pipefail
           bash scripts/prune-runner.sh 2>&1 | tee "$LOG_DIR/03-prune-runner.log"
 
+      - name: Reinstall essential stuff
+        run:
+          apt-get update && apt-get install -y \
+          bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+          git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
+          lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev \
+          libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync \
+          schedtool squashfs-tools xsltproc zip zlib1g-dev \
+          python3 python-is-python3 openjdk-11-jdk
+
+
       - name: Sync upstream LineageOS source
         run: |
           set -o pipefail
