@@ -7,6 +7,8 @@ name: chunk
 #
 # Exit behaviour:
 #   success + built=true   -> ROM uploaded as rom-<device>, chain stops
+#   skip_keenadu_scan=true -> Keenadu scan skipped, ROM uploaded as
+#                             rom-UNSAFE-no-keenadu-scan-<device> (UNSAFE, no release/OTA)
 #   success + built=false  -> checkpoint uploaded, next chunk continues
 #   failure                -> checkpoint still uploaded when the build itself
 #                             ran, job fails, chain stops
@@ -26,6 +28,11 @@ on:
       chunk:
         type: number
         required: true
+      skip_keenadu_scan:
+        description: "Skip Keenadu scan (UNSAFE: no release, no OTA update)"
+        type: boolean
+        default: false
+        required: false
       resume_run_id:
         type: string
         default: ''
@@ -41,6 +48,7 @@ permissions:
 
 jobs:
   chunk:
+    name: ${{ inputs.skip_keenadu_scan && 'chunk (UNSAFE - Keenadu scan skipped)' || 'chunk' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     outputs:
@@ -73,6 +81,20 @@ jobs:
           } > "$LOG_DIR/context.txt"
           cat "$LOG_DIR/context.txt"
 
+      - name: Mark build UNSAFE (Keenadu scan skipped)
+        if: ${{ inputs.skip_keenadu_scan }}
+        run: |
+          echo "::warning::UNSAFE build: Keenadu scan skipped; no release and no OTA update will be created."
+          mkdir -p "$LOG_DIR"
+          {
+            echo "UNSAFE BUILD - Keenadu scan skipped."
+            echo "publish_release is forced off: no GitHub release, no OTA JSON update, no release announcement."
+          } > "$LOG_DIR/UNSAFE-NO-KEENADU-SCAN.txt"
+          {
+            echo "## UNSAFE BUILD - Keenadu scan skipped"
+            echo ""
+            echo "This chunk is UNSAFE / not scanned. The ROM artifact will be marked UNSAFE; no GitHub release will be created and the OTA JSON will not be updated."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Show target
         run: |
           set -o pipefail
@@ -173,8 +195,10 @@ jobs:
       # ROM-Upload. Bei einem Fund schlägt der Schritt fehl; Upload ROM
       # und Snapshot sind unten an steps.keenadu.outcome gekoppelt,
       # das Log landet als eigenes Artefakt und im logs-Artefakt.
+      # Mit skip_keenadu_scan=true wird der Scan uebersprungen (UNSAFE, kein Release/OTA).
       - name: Keenadu-IOC-Scan der ROM-Ausgabe
         id: keenadu
+        if: ${{ !inputs.skip_keenadu_scan }}
         env:
           ROM_BUILT: ${{ steps.rom.outputs.built }}
         run: |
@@ -190,11 +214,20 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
           overwrite: true
+      - name: Mark ROM artifact UNSAFE (Keenadu scan skipped)
+        if: ${{ inputs.skip_keenadu_scan && steps.rom.outputs.built == 'true' }}
+        run: |
+          echo "::warning::UNSAFE ROM artifact: Keenadu scan was skipped; no release and no OTA update."
+          {
+            echo "UNSAFE BUILD - Keenadu scan skipped."
+            echo "Do not publish: publish_release is forced off, no GitHub release, no OTA JSON update, no release announcement."
+          } > release/UNSAFE-NO-KEENADU-SCAN.txt
+          (cd release && sha256sum UNSAFE-NO-KEENADU-SCAN.txt >> SHA256SUMS)
       - name: Upload ROM
-        if: ${{ !cancelled() && steps.rom.outputs.built == 'true' && steps.keenadu.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.rom.outputs.built == 'true' && (steps.keenadu.outcome == 'success' || inputs.skip_keenadu_scan) }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rom-${{ inputs.device }}
+          name: ${{ format(inputs.skip_keenadu_scan && 'rom-UNSAFE-no-keenadu-scan-{0}' || 'rom-{0}', inputs.device) }}
           path: release/
           retention-days: 7
           if-no-files-found: error
@@ -212,7 +245,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: logs-${{ inputs.device }}-chunk-${{ inputs.chunk }}-attempt-${{ github.run_attempt }}-after-build
+          name: ${{ format(inputs.skip_keenadu_scan && 'logs-UNSAFE-{0}-chunk-{1}-attempt-{2}' || 'logs-{0}-chunk-{1}-attempt-{2}', inputs.device, inputs.chunk, github.run_attempt) }}-after-build
           path: logs/
           retention-days: 14
           if-no-files-found: warn
@@ -383,6 +416,7 @@ jobs:
           BUILD_RC: ${{ steps.build.outputs.rc }}
           ROM_BUILT: ${{ steps.rom.outputs.built }}
           KEENADU_RESULT: ${{ steps.keenadu.outputs.keenadu_result }}
+          SKIP_KEENADU_SCAN: ${{ inputs.skip_keenadu_scan }}
           CHECKPOINT_RESTORED: ${{ steps.ckpt.outputs.exists }}
           CHECKPOINT_SAVED: ${{ steps.snapshot.outputs.checkpoint }}
         run: |
@@ -390,14 +424,26 @@ jobs:
           {
             echo "## $DEVICE - chunk ${{ inputs.chunk }}"
             echo ""
+            if [ "$SKIP_KEENADU_SCAN" = "true" ]; then
+              echo "## UNSAFE BUILD - Keenadu scan skipped, no release, no OTA update"
+              echo ""
+            fi
             echo "| item | value |"
             echo "|---|---|"
             echo "| build outcome | \`${BUILD_OUTCOME:-not run}\` (rc \`${BUILD_RC:-n/a}\`) |"
             echo "| ROM collected | \`${ROM_BUILT:-false}\` |"
-            echo "| Keenadu-IOC-Scan | \`${KEENADU_RESULT:-not run}\` (Log: logs/12b-keenadu-scan.log) |"
+            if [ "$SKIP_KEENADU_SCAN" = "true" ]; then
+              echo "| Keenadu-IOC-Scan | SKIPPED - UNSAFE |"
+            else
+              echo "| Keenadu-IOC-Scan | \`${KEENADU_RESULT:-not run}\` (Log: logs/12b-keenadu-scan.log) |"
+            fi
           echo "| checkpoint restored | \`${CHECKPOINT_RESTORED:-unknown}\` |"
             echo "| checkpoint saved | \`${CHECKPOINT_SAVED:-false}\` |"
-            echo "| logs artifact | \`logs-$DEVICE-chunk-${{ inputs.chunk }}-attempt-${{ github.run_attempt }}\` |"
+            if [ "$SKIP_KEENADU_SCAN" = "true" ]; then
+              echo "| logs artifact | \`logs-UNSAFE-$DEVICE-chunk-${{ inputs.chunk }}-attempt-${{ github.run_attempt }}\` |"
+            else
+              echo "| logs artifact | \`logs-$DEVICE-chunk-${{ inputs.chunk }}-attempt-${{ github.run_attempt }}\` |"
+            fi
             echo ""
             echo '```'
             df -h / | tail -1 || true
@@ -412,7 +458,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: logs-${{ inputs.device }}-chunk-${{ inputs.chunk }}-attempt-${{ github.run_attempt }}
+          name: ${{ format(inputs.skip_keenadu_scan && 'logs-UNSAFE-{0}-chunk-{1}-attempt-{2}' || 'logs-{0}-chunk-{1}-attempt-{2}', inputs.device, inputs.chunk, github.run_attempt) }}
           path: logs/
           retention-days: 14
           if-no-files-found: warn

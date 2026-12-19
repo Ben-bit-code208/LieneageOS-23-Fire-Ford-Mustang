@@ -18,9 +18,13 @@ on:
         options: [ford, mustang, ford18, ford19]
         default: ford
       publish_release:
-        description: "Create a GitHub release with the ROM"
+        description: "Create a GitHub release with the ROM (ignored if skip_keenadu_scan)"
         type: boolean
         default: true
+      skip_keenadu_scan:
+        description: "Skip Keenadu scan (UNSAFE: no release, no OTA update)"
+        type: boolean
+        default: false
       resume_run_id:
           description: 'Resume checkpoint from this previous run ID'
           required: false
@@ -50,6 +54,15 @@ jobs:
       - name: Prepare log directory
         run: mkdir -p "$LOG_DIR"
 
+      - name: Mark build UNSAFE (Keenadu scan skipped)
+        if: ${{ inputs.skip_keenadu_scan }}
+        run: |
+          echo "::warning::UNSAFE build: Keenadu scan skipped; publish_release is forced off, no release and no OTA update will be created."
+          {
+            echo "## UNSAFE BUILD - Keenadu scan skipped"
+            echo ""
+            echo "This build is UNSAFE / not scanned. publish_release is ignored (forced to false): no GitHub release will be created, the OTA JSON will not be updated, and the ROM artifact is marked UNSAFE."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Verify pinned sources resolve
         env:
           GH_TOKEN: ${{ github.token }}
@@ -76,7 +89,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: logs-preflight-${{ inputs.device || 'ford' }}-attempt-${{ github.run_attempt }}
+          name: ${{ format(inputs.skip_keenadu_scan && 'logs-UNSAFE-preflight-{0}-attempt-{1}' || 'logs-preflight-{0}-attempt-{1}', inputs.device || 'ford', github.run_attempt) }}
           path: logs/
           retention-days: 14
           if-no-files-found: warn
@@ -94,6 +107,7 @@ jobs:
     with:
       device: ${{ inputs.device || 'ford' }}
       chunk: 1
+      skip_keenadu_scan: ${{ inputs.skip_keenadu_scan || false }}
       resume_run_id: ${{ inputs.resume_run_id }}
 
   chunk-2:
@@ -104,6 +118,7 @@ jobs:
     with:
       device: ${{ inputs.device || 'ford' }}
       chunk: 2
+      skip_keenadu_scan: ${{ inputs.skip_keenadu_scan || false }}
 
   chunk-3:
     needs: chunk-2
@@ -113,6 +128,7 @@ jobs:
     with:
       device: ${{ inputs.device || 'ford' }}
       chunk: 3
+      skip_keenadu_scan: ${{ inputs.skip_keenadu_scan || false }}
 
   chunk-4:
     needs: chunk-3
@@ -122,6 +138,7 @@ jobs:
     with:
       device: ${{ inputs.device || 'ford' }}
       chunk: 4
+      skip_keenadu_scan: ${{ inputs.skip_keenadu_scan || false }}
 
   # Without this job, four chunks that each merely ran out of compile budget
   # would leave publish/cleanup skipped and the whole run green, even though
@@ -147,6 +164,7 @@ jobs:
           exit 1
 
   publish:
+    name: ${{ inputs.skip_keenadu_scan && 'publish (UNSAFE - no release)' || 'publish' }}
     permissions:
       contents: write
       actions: read
@@ -168,7 +186,7 @@ jobs:
       - name: Download ROM
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: rom-${{ inputs.device || 'ford' }}
+          name: ${{ format(inputs.skip_keenadu_scan && 'rom-UNSAFE-no-keenadu-scan-{0}' || 'rom-{0}', inputs.device || 'ford') }}
           path: release
 
       - name: Verify checksums
@@ -180,10 +198,21 @@ jobs:
             sha256sum -c SHA256SUMS
           } 2>&1 | tee "$LOG_DIR/verify-checksums.log"
 
+      # skip_keenadu_scan forces publish_release off: the Publish release
+      # step below (release + OTA JSON update) is skipped entirely.
+      - name: Mark UNSAFE - no release, no OTA update
+        if: ${{ inputs.skip_keenadu_scan }}
+        run: |
+          echo "::warning::UNSAFE build: Keenadu scan was skipped. publish_release is ignored (forced false); no GitHub release, no OTA JSON update, and no release announcement."
+          {
+            echo "## UNSAFE BUILD - Keenadu scan skipped"
+            echo ""
+            echo "publish_release was ignored (forced to false). No GitHub release was created, the OTA JSON was not updated, and this build is not advertised in Releases. The ROM artifact is marked UNSAFE."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        if: ${{ inputs.publish_release || github.event_name != 'workflow_dispatch' }}
+        if: ${{ !inputs.skip_keenadu_scan && (inputs.publish_release || github.event_name != 'workflow_dispatch') }}
         run: |
           set -o pipefail
           {
@@ -214,6 +243,10 @@ jobs:
             echo "## $(jq -r .name "targets/$DEVICE.json")"
             echo ""
             echo '```'
+            if [ "${{ inputs.skip_keenadu_scan || false }}" = "true" ]; then
+              echo "UNSAFE BUILD - Keenadu scan skipped, no release, no OTA update"
+              echo ""
+            fi
             cat release/SHA256SUMS 2>/dev/null || echo "no SHA256SUMS (ROM download or verification failed)"
             echo '```'
           } | tee "$LOG_DIR/summary.md" >> "$GITHUB_STEP_SUMMARY"
@@ -223,7 +256,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: logs-publish-${{ inputs.device || 'ford' }}-attempt-${{ github.run_attempt }}
+          name: ${{ format(inputs.skip_keenadu_scan && 'logs-UNSAFE-publish-{0}-attempt-{1}' || 'logs-publish-{0}-attempt-{1}', inputs.device || 'ford', github.run_attempt) }}
           path: logs/
           retention-days: 14
           if-no-files-found: warn
