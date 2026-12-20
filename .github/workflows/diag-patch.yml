@@ -8,23 +8,18 @@ jobs:
       - name: Diagnose Ramoops-Patch
         run: |
           python3 - <<'PY'
-          import json, glob
-          for f in glob.glob('config/*.json') + glob.glob('targets/*.json'):
-              try:
-                  data = json.load(open(f))
-              except Exception:
-                  continue
-              projects = data.get('projects', []) if isinstance(data, dict) else data
-              for p in projects:
-                  if isinstance(p, dict) and p.get('path') == 'kernel/amazon/mt8127-common':
-                      repo = p.get('repo') or p.get('repository') or p.get('url') or p.get('name')
-                      rev = p.get('revision') or p.get('commit') or p.get('sha')
-                      open('/tmp/kernel.env', 'w').write(f"REPO={repo}\nREV={rev}\n")
-                      print('found in', f, 'rev', rev)
+          import json
+          data = json.load(open('targets/ford19.json'))
+          print('keys', list(data.keys()))
+          projects = data.get('projects', [])
+          for p in projects:
+              if isinstance(p, dict) and p.get('path') == 'kernel/amazon/mt8127-common':
+                  lines = ['REPO=' + p['repo'], 'REV=' + p['revision'], '']
+                  open('/tmp/kernel.env', 'w').write(chr(10).join(lines))
+                  print('rev', p['revision'])
           PY
-          cat /tmp/kernel.env | sed 's#REPO=.*#REPO=<hidden>#'
           source /tmp/kernel.env
-          case "$REPO" in http*) ;; *) REPO="https://github.com/$REPO";; esac
+          REPO="https://github.com/$REPO"
           mkdir kernel && cd kernel
           git init -q
           git remote add origin "$REPO"
