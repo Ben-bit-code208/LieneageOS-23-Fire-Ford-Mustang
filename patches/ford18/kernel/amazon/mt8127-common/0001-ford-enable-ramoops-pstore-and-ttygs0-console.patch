@@ -16,14 +16,14 @@ Kconfig choice with USB_G_ANDROID (adb/MTP).
 Not built or hardware-tested; see docs/ford18-ramoops.md in the
 ford18 target repository for address rationale, limits and test plan.
 ---
- arch/arm/configs/ford_defconfig | 10 +++++++---
- arch/arm/mach-mt8127/mt_devs.c  |  8 ++++++++
- 2 files changed, 15 insertions(+), 3 deletions(-)
+ arch/arm/configs/ford_defconfig | 9 ++++++---
+ arch/arm/mach-mt8127/mt_devs.c  | 8 ++++++++
+ 2 files changed, 14 insertions(+), 3 deletions(-)
 
 diff --git a/arch/arm/configs/ford_defconfig b/arch/arm/configs/ford_defconfig
 --- a/arch/arm/configs/ford_defconfig
 +++ b/arch/arm/configs/ford_defconfig
-@@ -180,2 +180,3 @@
+@@ -101,2 +101,3 @@
 -# CONFIG_IKCONFIG is not set
 +CONFIG_IKCONFIG=y
 +CONFIG_IKCONFIG_PROC=y
@@ -32,7 +32,7 @@ diff --git a/arch/arm/configs/ford_defconfig b/arch/arm/configs/ford_defconfig
 -CONFIG_CMDLINE="console=tty0 console=ttyMT3,921600n1 root=/dev/ram vmalloc=496M slub_max_order=0 slub_debug=0 coherent_pool=3240K"
 +CONFIG_CMDLINE="console=tty0 console=ttyGS0 console=ttyMT3,921600n1 root=/dev/ram vmalloc=496M slub_max_order=0 slub_debug=0 coherent_pool=3240K ramoops.mem_address=0x84000000 ramoops.mem_size=0x100000 ramoops.record_size=0x20000 ramoops.console_size=0x80000 ramoops.ftrace_size=0x20000 ramoops.pmsg_size=0x20000"
  CONFIG_CMDLINE_FROM_BOOTLOADER=y
-@@ -2100,2 +2101,4 @@
+@@ -2931,2 +2932,4 @@
 -# CONFIG_PSTORE is not set
 +CONFIG_PSTORE=y
 +CONFIG_PSTORE_CONSOLE=y
@@ -41,9 +41,7 @@ diff --git a/arch/arm/configs/ford_defconfig b/arch/arm/configs/ford_defconfig
 diff --git a/arch/arm/mach-mt8127/mt_devs.c b/arch/arm/mach-mt8127/mt_devs.c
 --- a/arch/arm/mach-mt8127/mt_devs.c
 +++ b/arch/arm/mach-mt8127/mt_devs.c
-@@ -2517,5 +2517,13 @@ void mt_reserve(void)
- #if defined(CONFIG_MTK_EEMCS_DEVICES)
- 	eemcs_memory_reserve();
+@@ -2519,1 +2519,9 @@ void __init mt_reserve(void)
  #endif
 +#if defined(CONFIG_PSTORE_RAM)
 +	/* Ramoops: 1 MiB at 0x84000000, directly after the MTK RAM
@@ -53,7 +51,5 @@ diff --git a/arch/arm/mach-mt8127/mt_devs.c b/arch/arm/mach-mt8127/mt_devs.c
 +	 */
 +	memblock_reserve(0x84000000, 0x100000);
 +#endif
- 	/* Last line of dynamic reserve functions */
- }
 -- 
 2.43.0
