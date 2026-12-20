@@ -131,3 +131,25 @@ patches/ford18/kernel/amazon/mt8127-common/
   Release ggf. entfernen).
 - Patch-Kontext gegen gepinnte Revision; git am fuzz 0, bei
   Pin-Wechsel Patch neu erzeugen.
+
+## Build-Namen (ford18, kein Build)
+
+- Kernel: .ci/run-build.sh exportiert nur fuer DEVICE=ford18
+  vor `mka bacon` KBUILD_BUILD_USER=Ben-bit-code208 und
+  KBUILD_BUILD_HOST=Github. scripts/mkcompile_h des Kernels
+  liest beide, daher zeigt uname -a / /proc/version
+  Ben-bit-code208@Github statt Container-User/Hostname.
+  Andere Targets behalten ihre Defaults. Hinweis: bei einem
+  inkrementellen Checkpoint ohne Kernel-Neubau bleibt die alte
+  compile.h stehen; sichtbar wird es erst nach Kernel-Rebuild.
+- Hostname: patches/ford18/device/amazon/ford/
+  0001-ford-set-net-hostname.patch (in targets/ford18.json
+  als {dir: patches/ford18/device/amazon/ford,
+  repo: device/amazon/ford} registriert) setzt in
+  lineage_ford.mk per PRODUCT_PROPERTY_OVERRIDES
+  net.hostname=Ben-bit-code208. Mit
+  BOARD_PROPERTY_OVERRIDES_SPLIT_ENABLED landet das in der
+  vendor build.prop; Pruefung nach einem Build:
+  getprop net.hostname (erwartet: Ben-bit-code208).
+- Oeffentlich steht nur Ben-bit-code208 bzw. Github, kein
+  anderer Name. Nicht gemerged, nicht gebaut.
