@@ -10,13 +10,11 @@ jobs:
           python3 - <<'PY'
           import json
           data = json.load(open('targets/ford19.json'))
-          print('keys', list(data.keys()))
-          projects = data.get('projects', [])
-          for p in projects:
-              if isinstance(p, dict) and p.get('path') == 'kernel/amazon/mt8127-common':
-                  lines = ['REPO=' + p['repo'], 'REV=' + p['revision'], '']
-                  open('/tmp/kernel.env', 'w').write(chr(10).join(lines))
-                  print('rev', p['revision'])
+          k = data['kernel']
+          print('kernel keys', list(k.keys()))
+          lines = ['REPO=' + k['repo'], 'REV=' + k['revision'], '']
+          open('/tmp/kernel.env', 'w').write(chr(10).join(lines))
+          print('rev', k['revision'])
           PY
           source /tmp/kernel.env
           REPO="https://github.com/$REPO"
