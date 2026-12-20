@@ -1,0 +1,48 @@
+name: diag-patch
+on: workflow_dispatch
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Diagnose Ramoops-Patch
+        run: |
+          python3 - <<'PY'
+          import json, glob
+          for f in glob.glob('config/*.json') + glob.glob('targets/*.json'):
+              try:
+                  data = json.load(open(f))
+              except Exception:
+                  continue
+              projects = data.get('projects', []) if isinstance(data, dict) else data
+              for p in projects:
+                  if isinstance(p, dict) and p.get('path') == 'kernel/amazon/mt8127-common':
+                      repo = p.get('repo') or p.get('repository') or p.get('url') or p.get('name')
+                      rev = p.get('revision') or p.get('commit') or p.get('sha')
+                      open('/tmp/kernel.env', 'w').write(f"REPO={repo}\nREV={rev}\n")
+                      print('found in', f, 'rev', rev)
+          PY
+          cat /tmp/kernel.env | sed 's#REPO=.*#REPO=<hidden>#'
+          source /tmp/kernel.env
+          case "$REPO" in http*) ;; *) REPO="https://github.com/$REPO";; esac
+          mkdir kernel && cd kernel
+          git init -q
+          git remote add origin "$REPO"
+          git fetch -q --depth 1 origin "$REV"
+          git sparse-checkout init --cone
+          git sparse-checkout set arch/arm/configs arch/arm/mach-mt8127
+          git checkout -q FETCH_HEAD
+          echo '--- file ---'
+          file arch/arm/configs/ford_defconfig arch/arm/mach-mt8127/mt_devs.c
+          echo '--- defconfig lines cat -A ---'
+          sed -n '100,103p;433,436p;2930,2933p' arch/arm/configs/ford_defconfig | cat -A
+          echo '--- mt_devs lines cat -A ---'
+          sed -n '2516,2522p' arch/arm/mach-mt8127/mt_devs.c | cat -A
+          echo '--- patch cat -A ---'
+          sed -n '24,54p' ../patches/ford18/kernel/amazon/mt8127-common/0001-ford-enable-ramoops-pstore-and-ttygs0-console.patch | cat -A
+          echo '--- git apply check ---'
+          git apply --check -v ../patches/ford18/kernel/amazon/mt8127-common/0001-ford-enable-ramoops-pstore-and-ttygs0-console.patch || true
+          echo '--- git am keep-cr ---'
+          git config user.name Ben-bit-code208
+          git config user.email Ben-bit-code208@users.noreply.github.com
+          git am --keep-cr --3way ../patches/ford18/kernel/amazon/mt8127-common/0001-ford-enable-ramoops-pstore-and-ttygs0-console.patch || true
