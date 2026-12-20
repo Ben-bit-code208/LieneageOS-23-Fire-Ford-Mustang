@@ -9,9 +9,8 @@ jobs:
         run: |
           python3 - <<'PY'
           import json
-          data = json.load(open('targets/ford19.json'))
-          k = data['kernel']
-          print('kernel keys', list(k.keys()))
+          data = json.load(open('targets/ford18.json'))
+          k = [p for p in data['shallow_projects'] if p['path'] == 'kernel/amazon/mt8127-common'][0]
           lines = ['REPO=' + k['repo'], 'REV=' + k['revision'], '']
           open('/tmp/kernel.env', 'w').write(chr(10).join(lines))
           print('rev', k['revision'])
