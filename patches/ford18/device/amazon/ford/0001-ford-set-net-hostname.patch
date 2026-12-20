@@ -1,0 +1,30 @@
+From: Ben-bit-code208 <Ben-bit-code208@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 11:22:00 +0100
+Subject: [PATCH] ford: set net.hostname=Ben-bit-code208
+
+Hostname property for the ford18 build, matching the kernel
+build identity (KBUILD_BUILD_USER=Ben-bit-code208,
+KBUILD_BUILD_HOST=Github in .ci/run-build.sh).
+
+PRODUCT_PROPERTY_OVERRIDES is already used by this device tree
+(device.mk); with BOARD_PROPERTY_OVERRIDES_SPLIT_ENABLED it
+lands in the vendor build.prop, so getprop net.hostname
+shows Ben-bit-code208.
+
+---
+ lineage_ford.mk | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/lineage_ford.mk b/lineage_ford.mk
+--- a/lineage_ford.mk
++++ b/lineage_ford.mk
+@@ -11,4 +11,8 @@ TARGET_SCREEN_HEIGHT := 600
+ 
+ PRODUCT_NAME := lineage_ford
+ PRODUCT_RELEASE_NAME := ford
++
++# Hostname property (ford18 build, see docs/ford18-ramoops.md)
++PRODUCT_PROPERTY_OVERRIDES += \
++    net.hostname=Ben-bit-code208
+-- 
+2.43.0
