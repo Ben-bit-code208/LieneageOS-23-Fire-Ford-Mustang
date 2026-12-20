@@ -87,6 +87,13 @@ rm -rf out/soong/.intermediates/system/ca-certificates
 rm -f out/soong/build.ninja out/build*.ninja
 if [ "${REPART_ONLY:-0}" = "1" ]; then echo "== repartition only (REPART_ONLY=1, skipping mka bacon) =="; else echo "== mka bacon =="; fi
 df -h / | tail -1
+# ford18 only: kernel build identity for uname -a / /proc/version
+# (scripts/mkcompile_h reads KBUILD_BUILD_USER/HOST). Other targets
+# keep the container defaults.
+if [ "${DEVICE:-}" = "ford18" ]; then
+    export KBUILD_BUILD_USER=Ben-bit-code208
+    export KBUILD_BUILD_HOST=Github
+fi
 # Run #29: the runner disk filled during the build, the worker died and no
 # checkpoint was saved. Watch free space and interrupt mka gracefully while
 # there is still room for the compressed checkpoint snapshot (~10 GB).
