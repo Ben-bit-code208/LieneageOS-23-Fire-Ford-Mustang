@@ -1,30 +1,68 @@
 From: Ben-bit-code208 <Ben-bit-code208@users.noreply.github.com>
-Date: Mon, 21 Dec 2026 08:50:00 +0100
+Date: Sun, 20 Dec 2026 11:00:00 +0100
 Subject: [PATCH] ford: enable ramoops/pstore, IKCONFIG and ttyGS0 console
 
+Enable CONFIG_PSTORE/CONSOLE/RAM and IKCONFIG_PROC in ford_defconfig,
+reserve 1 MiB at 0x84000000 (directly after the MTK RAM console at
+0x83F00000+1 MiB) in mt_reserve(), and pass ramoops parameters plus
+console=ttyGS0 via CONFIG_CMDLINE. CONFIG_CMDLINE is used because
+mt_fixup filters console= out of the LK/boot-image command line;
+ttyGS0 is placed before ttyMT3 (adjusted to ttyMT0) so /dev/console
+stays on the UART. Note: u_serial.c in this 3.10 tree has no
+console driver, so ttyGS0 will not emit printk until a gs_console
+backport is added; USB_G_SERIAL must not be enabled as it shares a
+Kconfig choice with USB_G_ANDROID (adb/MTP).
+
+Not built or hardware-tested; see docs/ford18-ramoops.md in the
+ford18 target repository for address rationale, limits and test plan.
+---
+ arch/arm/configs/ford_defconfig | 9 ++++++---
+ arch/arm/mach-mt8127/mt_devs.c  | 8 ++++++++
+ 2 files changed, 14 insertions(+), 3 deletions(-)
+
 diff --git a/arch/arm/configs/ford_defconfig b/arch/arm/configs/ford_defconfig
+index e5919436..6391cbb8 100644
 --- a/arch/arm/configs/ford_defconfig
 +++ b/arch/arm/configs/ford_defconfig
-@@ -101,2 +101,3 @@
+@@ -98,7 +98,8 @@ CONFIG_RCU_FANOUT_LEAF=16
+ # CONFIG_TREE_RCU_TRACE is not set
+ # CONFIG_RCU_BOOST is not set
+ # CONFIG_RCU_NOCB_CPU is not set
 -# CONFIG_IKCONFIG is not set
 +CONFIG_IKCONFIG=y
 +CONFIG_IKCONFIG_PROC=y
  CONFIG_LOG_BUF_SHIFT=17
-@@ -434,2 +435,2 @@
+ CONFIG_GENERIC_SCHED_CLOCK=y
+ CONFIG_CGROUPS=y
+@@ -431,7 +432,7 @@ CONFIG_ATAGS=y
+ CONFIG_ZBOOT_ROM_TEXT=0
+ CONFIG_ZBOOT_ROM_BSS=0
+ # CONFIG_COMPAT_CPUINFO is not set
 -CONFIG_CMDLINE="console=tty0 console=ttyMT3,921600n1 root=/dev/ram vmalloc=496M slub_max_order=0 slub_debug=O coherent_pool=3240K"
 +CONFIG_CMDLINE="console=tty0 console=ttyGS0 console=ttyMT3,921600n1 root=/dev/ram vmalloc=496M slub_max_order=0 slub_debug=O coherent_pool=3240K ramoops.mem_address=0x84000000 ramoops.mem_size=0x100000 ramoops.record_size=0x20000 ramoops.console_size=0x80000 ramoops.ftrace_size=0x20000 ramoops.pmsg_size=0x20000"
  CONFIG_CMDLINE_FROM_BOOTLOADER=y
-@@ -2931,2 +2932,4 @@
+ # CONFIG_CMDLINE_EXTEND is not set
+ # CONFIG_CMDLINE_FORCE is not set
+@@ -2928,7 +2929,9 @@ CONFIG_MISC_FILESYSTEMS=y
+ # CONFIG_QNX4FS_FS is not set
+ # CONFIG_QNX6FS_FS is not set
+ # CONFIG_ROMFS_FS is not set
 -# CONFIG_PSTORE is not set
 +CONFIG_PSTORE=y
 +CONFIG_PSTORE_CONSOLE=y
 +CONFIG_PSTORE_RAM=y
  # CONFIG_SYSV_FS is not set
+ # CONFIG_UFS_FS is not set
+ # CONFIG_F2FS_FS is not set
 diff --git a/arch/arm/mach-mt8127/mt_devs.c b/arch/arm/mach-mt8127/mt_devs.c
+index ae233164..517f61d0 100644
 --- a/arch/arm/mach-mt8127/mt_devs.c
 +++ b/arch/arm/mach-mt8127/mt_devs.c
-@@ -2519,1 +2519,9 @@ void __init mt_reserve(void)
- #endif
+@@ -2516,6 +2516,14 @@ void __init  mt_reserve(void)
+     ccci_md_mem_reserve();
+ #if defined(CONFIG_MTK_EEMCS_DEVICES)
+     eemcs_memory_reserve();
++#endif
 +#if defined(CONFIG_PSTORE_RAM)
 +	/* Ramoops: 1 MiB at 0x84000000, directly after the MTK RAM
 +	 * console (0x83F00000 + 0x100000). Must stay memblock-reserved
@@ -32,4 +70,8 @@ diff --git a/arch/arm/mach-mt8127/mt_devs.c b/arch/arm/mach-mt8127/mt_devs.c
 +	 * ramoops.mem_address/mem_size in CONFIG_CMDLINE.
 +	 */
 +	memblock_reserve(0x84000000, 0x100000);
-+#endif
+ #endif
+     /* Last line of dynamic reserve functions */
+ }
+-- 
+2.43.0
