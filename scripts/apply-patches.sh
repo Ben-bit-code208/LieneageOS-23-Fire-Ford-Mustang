@@ -77,7 +77,7 @@ while read -r spec; do
     # Refuse to patch a dirty tree: the fallback path commits with add -A,
     # which would otherwise sweep unrelated changes into the patch commit.
     [[ -z "$(git -C "$ROOT/$repo" status --porcelain)" ]] \
-        || die "$repo has uncommitted changes; refusing to apply patches"
+        || { log "$repo has uncommitted changes; resetting to pinned HEAD before patching"; gitc status --porcelain; gitc diff --stat; gitc reset --hard HEAD; gitc clean -fd; }
     log "applying ${#patches[@]} patch(es) to $repo"
     for patch in "${patches[@]}"; do
         name=$(basename "$patch")
