@@ -27,7 +27,7 @@ diff --git a/rootdir/ford-persist-log.sh b/rootdir/ford-persist-log.sh
 new file mode 100755
 --- /dev/null
 +++ b/rootdir/ford-persist-log.sh
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,40 @@
 +#!/system/bin/sh
 +# ford: persistent boot log on the eMMC cache partition.
 +# Ramoops/pstore lives in DRAM and is lost on MTK/HW reset; /cache
