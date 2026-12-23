@@ -12,7 +12,7 @@ cd "${ROOT:-/home/runner/android}" || exit 1
 # through the container environment.
 export ALLOW_MISSING_DEPENDENCIES="${ALLOW_MISSING_DEPENDENCIES:-false}"
 export LC_ALL=C
-export USE_CCACHE=1; export CCACHE_DIR="${ROOT:-/home/runner/android}/.ccache"; export CCACHE_MAXSIZE=8G; mkdir -p "$CCACHE_DIR"; command -v ccache >/dev/null && ccache -M 8G || true
+export USE_CCACHE=1; export CCACHE_DIR="${ROOT:-/home/runner/android}/.ccache"; export CCACHE_MAXSIZE=8G; mkdir -p "$CCACHE_DIR"; command -v ccache >/dev/null && ccache -M 8G || true; export CCACHE_EXEC=$(command -v ccache); export CCACHE_COMPRESS=1
 # Docker does not set USER/LOGNAME, and prebuilts/sdk/tools/jack runs with
 # `set -o nounset` and expands $USER ("USER: unbound variable", run
 # 48960773798). Make the container look like a normal login shell for the
