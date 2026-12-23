@@ -61,6 +61,21 @@ patches/ford18/kernel/amazon/mt8127-common/
 - MTK-RAM-Console: 0x83F00000 + 0x100000 = 0x83F00000-0x83FFFFFF,
   memblock-reserviert. Ramoops direkt anschliessend:
   0x84000000-0x840FFFFF (1 MiB, aligned wie RAM-Console).
+
+
+## Persistentes Logging auf eMMC (statt nur Ramoops)
+
+Ramoops liegt in DRAM und ueberlebt einen MTK/HW-Reset nicht. Daher
+schreibt `ford_persist_log` (Patch
+`patches/ford18/device/amazon/mt8127-common/0002-ford-persistent-cache-log.patch`)
+ab `post-fs` (nach `mount_all`, vor /data-Entschluesselung) auf die
+ext4-Cache-Partition: `/cache/ford-log/{boot,kernel,logcat}.log`,
+Vorgaenger-Boot als `.prev.log`/`.prev2.log`, `sync` alle 5 s.
+Kernel-Log via `dmesg -w` (inkl. Ringpuffer ab Boot), dazu
+`logcat -b all` und ein pstore-Dump in `boot.log`.
+Auslesen: Recovery/TWRP mounten, `/cache/ford-log/` kopieren
+(adb pull), oder im laufenden System als root.
+Hinweis: Cache-Wipe/OTA loescht die Logs; normaler Reset nicht.
 - Kernel/Ramdisk weit darunter (Basis 0x80000000,
   CONFIG_MTK_RAMDISK_OFFSET=0xF00000). Framebuffer wird in mt_fixup
   am Ende der letzten DRAM-Bank (nahe 0xC0000000) abgezogen.
