@@ -267,12 +267,12 @@ jobs:
       contents: read
       actions: write
     needs: [chunk-1, chunk-2, chunk-3, chunk-4, publish]
-    # Only drop the checkpoints once a ROM exists: after a failure they are the
+    # Keep checkpoints (7d retention) so the next build can resume_run_id
     # only artefact for debugging and expire by themselves after 1 day.
     # Log artifacts are deliberately not deleted here. Cleanup waits for a
     # successful publish so a failed release cannot delete the only recovery
     # state.
-    if: always() && !cancelled() && needs.publish.result == 'success' && (needs.chunk-1.outputs.built == 'true' || needs.chunk-2.outputs.built == 'true' || needs.chunk-3.outputs.built == 'true' || needs.chunk-4.outputs.built == 'true')
+    if: always() && !cancelled() && needs.publish.result == 'keep-checkpoint-for-resume' && (needs.chunk-1.outputs.built == 'true' || needs.chunk-2.outputs.built == 'true' || needs.chunk-3.outputs.built == 'true' || needs.chunk-4.outputs.built == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:

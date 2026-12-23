@@ -175,9 +175,10 @@ jobs:
           set -o pipefail
           bash scripts/prepare-vendor.sh 2>&1 | tee "$LOG_DIR/11-prepare-vendor.log"
 
-      # build-in-container.sh tees the container output to $LOG_DIR/build.log
+      - {name: Restore ccache, uses: actions/cache/restore@v4, with: {path: /home/runner/android/.ccache, key: "ccache-${{ inputs.device }}-${{ github.run_id }}-${{ inputs.chunk }}", restore-keys: "ccache-${{ inputs.device }}-"}}
       # itself (and the Docker image build to docker-build.log), so this step
       # must not tee a second copy of a potentially very large log.
+      
       - name: Build
         id: build
         run: bash scripts/build-in-container.sh
@@ -256,7 +257,7 @@ jobs:
       # or leave a stale checkpoint behind for the next chunk to restore.
       - name: Snapshot build state
         id: snapshot
-        if: ${{ !cancelled() && steps.rom.outputs.built != 'true' && steps.keenadu.outcome != 'failure' && (steps.build.outputs.outcome == 'timeout' || steps.build.outputs.outcome == 'failed' || steps.build.outputs.outcome == 'complete') }}
+        if: ${{ !cancelled() && steps.keenadu.outcome != 'failure' && (steps.build.outputs.outcome == 'timeout' || steps.build.outputs.outcome == 'failed' || steps.build.outputs.outcome == 'complete') }}
         run: |
           set -o pipefail
           bash scripts/state.sh save 2>&1 | tee "$LOG_DIR/13-snapshot-state.log"
@@ -272,7 +273,7 @@ jobs:
         with:
           name: out-${{ inputs.device }}-part-02
           path: /home/runner/state/state.tar.zst.part-ab
-          retention-days: 1
+          retention-days: 7
           overwrite: true
           compression-level: 0
           if-no-files-found: error
@@ -283,7 +284,7 @@ jobs:
         with:
           name: out-${{ inputs.device }}-part-03
           path: /home/runner/state/state.tar.zst.part-ac
-          retention-days: 1
+          retention-days: 7
           overwrite: true
           compression-level: 0
           if-no-files-found: error
@@ -294,7 +295,7 @@ jobs:
         with:
           name: out-${{ inputs.device }}-part-04
           path: /home/runner/state/state.tar.zst.part-ad
-          retention-days: 1
+          retention-days: 7
           overwrite: true
           compression-level: 0
           if-no-files-found: error
@@ -305,7 +306,7 @@ jobs:
         with:
           name: out-${{ inputs.device }}-part-05
           path: /home/runner/state/state.tar.zst.part-ae
-          retention-days: 1
+          retention-days: 7
           overwrite: true
           compression-level: 0
           if-no-files-found: error
@@ -316,7 +317,7 @@ jobs:
         with:
           name: out-${{ inputs.device }}-part-06
           path: /home/runner/state/state.tar.zst.part-af
-          retention-days: 1
+          retention-days: 7
           overwrite: true
           compression-level: 0
           if-no-files-found: error
@@ -327,7 +328,7 @@ jobs:
         with:
           name: out-${{ inputs.device }}-part-07
           path: /home/runner/state/state.tar.zst.part-ag
-          retention-days: 1
+          retention-days: 7
           overwrite: true
           compression-level: 0
           if-no-files-found: error
@@ -338,7 +339,7 @@ jobs:
         with:
           name: out-${{ inputs.device }}-part-08
           path: /home/runner/state/state.tar.zst.part-ah
-          retention-days: 1
+          retention-days: 7
           overwrite: true
           compression-level: 0
           if-no-files-found: error
@@ -349,7 +350,7 @@ jobs:
         with:
           name: out-${{ inputs.device }}-part-09
           path: /home/runner/state/state.tar.zst.part-ai
-          retention-days: 1
+          retention-days: 7
           overwrite: true
           compression-level: 0
           if-no-files-found: error
@@ -360,7 +361,7 @@ jobs:
         with:
           name: out-${{ inputs.device }}-part-10
           path: /home/runner/state/state.tar.zst.part-aj
-          retention-days: 1
+          retention-days: 7
           overwrite: true
           compression-level: 0
           if-no-files-found: error
@@ -371,7 +372,7 @@ jobs:
         with:
           name: out-${{ inputs.device }}-part-11
           path: /home/runner/state/state.tar.zst.part-ak
-          retention-days: 1
+          retention-days: 7
           overwrite: true
           compression-level: 0
           if-no-files-found: error
@@ -382,7 +383,7 @@ jobs:
         with:
           name: out-${{ inputs.device }}-part-12
           path: /home/runner/state/state.tar.zst.part-al
-          retention-days: 1
+          retention-days: 7
           overwrite: true
           compression-level: 0
           if-no-files-found: error
@@ -399,7 +400,7 @@ jobs:
             /home/runner/state/state.tar.zst.part-aa
             /home/runner/state/SHA256SUMS
             /home/runner/state/checkpoint-info.txt
-          retention-days: 1
+          retention-days: 7
           overwrite: true
           compression-level: 0
           if-no-files-found: error
@@ -471,3 +472,13 @@ jobs:
         run: |
           echo "::error::build outcome '$BUILD_OUTCOME' in chunk ${{ inputs.chunk }} without a ROM; see the logs-$DEVICE-chunk-${{ inputs.chunk }}-attempt-${{ github.run_attempt }} artifact"
           exit 1
+      - name: Save ccache
+        if: always()
+        
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/android/.ccache
+          key: ccache-${{ inputs.device }}-${{ github.run_id }}-${{ inputs.chunk }}
+          restore-keys: |
+            ccache-${{ inputs.device }}-
+        if: always()        continue-on-error: true

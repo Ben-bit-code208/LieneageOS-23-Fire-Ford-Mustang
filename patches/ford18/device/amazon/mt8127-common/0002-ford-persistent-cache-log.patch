@@ -1,0 +1,93 @@
+From: Ben-bit-code208 <Ben-bit-code208@users.noreply.github.com>
+Subject: [PATCH] ford: persistent boot log on eMMC cache partition
+
+Ramoops/pstore is DRAM-only and does not survive an MTK/HW reset.
+Write kernel + logcat to /cache/ford-log (ext4 on eMMC, mounted at
+fs, before /data decryption) starting at post-fs, rotate the
+previous boot aside untouched and sync every 5s.
+---
+ mt8127-common.mk          |  3 ++-
+ rootdir/ford-persist-log.sh | 41 +++++++++++++++++++++++++++++++++
+ rootdir/init.mt8127.rc    | 13 ++++++++++
+ 3 files changed
+
+diff --git a/mt8127-common.mk b/mt8127-common.mk
+--- a/mt8127-common.mk
++++ b/mt8127-common.mk
+@@ -25,6 +25,7 @@ PRODUCT_COPY_FILES += \
+     $(DEVICE_COMMON)/rootdir/init.mt8127.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.mt8127.rc \
+     $(DEVICE_COMMON)/rootdir/init.mt8127.usb.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.mt8127.usb.rc \
+     $(DEVICE_COMMON)/rootdir/ueventd.mt8127.rc:$(TARGET_COPY_OUT_VENDOR)/ueventd.rc \
+-    $(DEVICE_COMMON)/rootdir/fstab.mt8127:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.mt8127
++    $(DEVICE_COMMON)/rootdir/fstab.mt8127:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.mt8127 \
++    $(DEVICE_COMMON)/rootdir/ford-persist-log.sh:$(TARGET_COPY_OUT_VENDOR)/bin/ford-persist-log.sh
+ 
+ # Config files
+diff --git a/rootdir/ford-persist-log.sh b/rootdir/ford-persist-log.sh
+new file mode 100755
+--- /dev/null
++++ b/rootdir/ford-persist-log.sh
+@@ -0,0 +1,41 @@
++#!/system/bin/sh
++# ford: persistent boot log on the eMMC cache partition.
++# Ramoops/pstore lives in DRAM and is lost on MTK/HW reset; /cache
++# (ext4, fstab.mt8127) survives it and is mounted long before /data
++# is decrypted, so this also captures a boot that never reaches
++# post-fs-data. Read back in recovery/TWRP: /cache/ford-log/
++DIR=/cache/ford-log
++i=0
++while ! grep -q ' /cache ' /proc/mounts && [ "$i" -lt 30 ]; do
++    i=$((i+1)); sleep 1
++done
++mkdir -p "$DIR" || exit 0
++chmod 0775 "$DIR"
++# Keep the previous boot untouched (it may be the crashed one):
++# rotate current -> .prev, .prev -> .prev2, drop anything older.
++for f in boot kernel logcat; do
++    [ -f "$DIR/$f.prev.log" ] && mv -f "$DIR/$f.prev.log" "$DIR/$f.prev2.log"
++    [ -f "$DIR/$f.log" ] && mv -f "$DIR/$f.log" "$DIR/$f.prev.log"
++done
++{
++    echo "=== ford boot $(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
++    echo "uptime: $(cat /proc/uptime)"
++    echo "cmdline: $(cat /proc/cmdline)"
++    getprop ro.build.fingerprint
++    getprop ro.boot.verifiedbootstate
++    mount | grep -E ' /cache | /data | /system | /vendor '
++    df /cache
++    for f in /sys/fs/pstore/*; do
++        [ -f "$f" ] || continue
++        echo "--- pstore $f"
++        cat "$f"
++    done
++} >> "$DIR/boot.log" 2>&1
++sync
++# Kernel ring buffer from the very start of boot, then follow it.
++( while true; do /system/bin/dmesg -w >> "$DIR/kernel.log" 2>&1; sleep 2; done ) &
++# logd may not be up yet at post-fs; retry until it is.
++( while true; do /system/bin/logcat -b all -v threadtime >> "$DIR/logcat.log" 2>&1; sleep 2; done ) &
++# Flush to eMMC regularly so a HW reset loses at most a few seconds.
++while true; do sleep 5; sync; done
+diff --git a/rootdir/init.mt8127.rc b/rootdir/init.mt8127.rc
+--- a/rootdir/init.mt8127.rc
++++ b/rootdir/init.mt8127.rc
+@@ -261,5 +261,18 @@ service bootlogcat /system/bin/logcat -b all -v threadtime -f /data/bootlog.txt
+     class core
+     user root
+     group root log
+     disabled
+     oneshot
++
++# Persistent eMMC log (/cache/ford-log): survives MTK/HW reset,
++# unlike ramoops. post-fs = after mount_all, before /data decrypt.
++on post-fs
++    mkdir /cache/ford-log 0775 root root
++    start ford_persist_log
++
++service ford_persist_log /system/bin/sh /vendor/bin/ford-persist-log.sh
++    class core
++    user root
++    group root log cache
++    seclabel u:r:shell:s0
++    disabled
++    oneshot
