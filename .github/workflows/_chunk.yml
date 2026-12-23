@@ -175,7 +175,7 @@ jobs:
           set -o pipefail
           bash scripts/prepare-vendor.sh 2>&1 | tee "$LOG_DIR/11-prepare-vendor.log"
 
-      - {name: Restore ccache, uses: actions/cache/restore@v4, with: {path: /home/runner/android/.ccache, key: "ccache-${{ inputs.device }}-${{ github.run_id }}-${{ inputs.chunk }}", restore-keys: "ccache-${{ inputs.device }}-"}
+      - {name: Restore ccache, uses: actions/cache/restore@v4, with: {path: /home/runner/android/.ccache, key: "ccache-${{ inputs.device }}-${{ github.run_id }}-${{ inputs.chunk }}", restore-keys: "ccache-${{ inputs.device }}-"}}
       # itself (and the Docker image build to docker-build.log), so this step
       # must not tee a second copy of a potentially very large log.
       
