@@ -88,11 +88,11 @@ while read -r spec; do
             continue
         fi
         mkdir -p "$LOG_DIR"
-        if ! gitc am --whitespace=nowarn --keep-cr "$patch" > "$LOG_DIR/git-am-$name.log" 2>&1; then
+        if ! gitc am --unidiff-zero --whitespace=nowarn --keep-cr "$patch" > "$LOG_DIR/git-am-$name.log" 2>&1; then
             warn "git am failed for $name; falling back to git apply --3way"
             tail -20 "$LOG_DIR/git-am-$name.log" >&2 || true
             gitc am --abort >/dev/null 2>&1 || true
-            git -C "$ROOT/$repo" apply --3way "$patch" \
+            git -C "$ROOT/$repo" apply --3way --unidiff-zero "$patch" \
                 || die "could not apply $name to $repo"
             git -C "$ROOT/$repo" add -A
             gitc commit -q -m "$subject"
