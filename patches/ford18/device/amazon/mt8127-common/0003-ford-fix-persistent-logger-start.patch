@@ -1,0 +1,73 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ben-bit-code208 <Ben-bit-code208@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 11:40:00 +0100
+Subject: [PATCH] ford: fix persistent logger start (late cache mount, SELinux)
+
+The logger never created /cache/ford-log:
+
+* fstab.mt8127 mounts /cache with wait,check and no first_stage_mount,
+  so it is only mounted by mount_all --late in late-fs. The service was
+  started in post-fs, gave up after 30s, and init created the directory
+  on the ramdisk in post-fs, where the later /cache mount covered it.
+* seclabel u:r:shell:s0 may not write cache_file, so even a mounted
+  /cache could not be written. Use the permissive su debug domain
+  (this is a userdebug build).
+
+Wait indefinitely for the /cache mount, retrigger on post-fs-data and
+boot as fallback (single-instance via flock, so log rotation cannot
+run twice), and drop an init-marker.txt from init itself in
+post-fs-data so a missing started.txt isolates service vs. init.
+
+This is a new patch on top of 0002 (not an edit of it) so checkpoint
+resumes that already contain 0002 still apply it: apply-patches.sh
+skips patches whose subject is already in the tree.
+---
+ rootdir/ford-persist-log.sh | 16 ++++++++++++----
+ rootdir/init.mt8127.rc      | 15 +++++++++++++--
+ 2 files changed, 25 insertions(+), 6 deletions(-)
+
+diff --git a/rootdir/ford-persist-log.sh b/rootdir/ford-persist-log.sh
+--- a/rootdir/ford-persist-log.sh
++++ b/rootdir/ford-persist-log.sh
+@@ -8,4 +8,7 @@
+-i=0
+-while ! grep -q ' /cache ' /proc/mounts && [ "$i" -lt 30 ]; do
+-    i=$((i+1)); sleep 1
+-done
++# /cache has wait,check (no first_stage_mount) in fstab.mt8127, so it is
++# only mounted by mount_all --late in late-fs, after post-fs. Never give
++# up and never create the directory on the ramdisk (it would be covered
++# by the later mount and vanish).
++while ! grep -q ' /cache ' /proc/mounts; do
++    sleep 1
++done
+@@ -13,0 +17,5 @@
++# Single instance: post-fs-data/boot retrigger this service as fallback.
++exec 9>"$DIR/.lock"
++flock -n 9 || exit 0
++echo "started $(date)" > "$DIR/started.txt"
++sync
+diff --git a/rootdir/init.mt8127.rc b/rootdir/init.mt8127.rc
+--- a/rootdir/init.mt8127.rc
++++ b/rootdir/init.mt8127.rc
+@@ -268,0 +269,3 @@
++# Do not mkdir in post-fs: /cache is not mounted yet (late-fs), the ramdisk
++# directory would be covered by the mount. The script waits for the mount;
++# post-fs-data/boot retrigger it if the post-fs start was missed/killed.
+@@ -270,2 +273,7 @@
+-    mkdir /cache/ford-log 0775 root root
+-    start ford_persist_log
++    start ford_persist_log
++on post-fs-data
++    mkdir /cache/ford-log 0775 root root
++    write /cache/ford-log/init-marker.txt post-fs-data-reached
++    start ford_persist_log
++on boot
++    start ford_persist_log
+@@ -277,1 +285,3 @@
+-    seclabel u:r:shell:s0
++    # shell may not write cache_file (that is why no /cache/ford-log ever
++    # appeared); su is the permissive debug domain on userdebug builds.
++    seclabel u:r:su:s0
+-- 
+2.43.0
