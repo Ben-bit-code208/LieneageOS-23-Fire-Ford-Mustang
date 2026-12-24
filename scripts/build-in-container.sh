@@ -5,7 +5,7 @@
 # (-v $ROOT:$ROOT) so the restored out/ tree stays valid: Soong and Ninja bake
 # absolute paths into build.ninja, .ninja_log and the depfiles.
 #
-# The build runs under `timeout -s INT`, i.e. it is interrupted, not killed, so
+# The build runs under `timeout -k 120s -s INT`, i.e. it is interrupted, not killed, so
 # Ninja stops after the current edge and leaves a consistent tree to snapshot.
 # A build failure is reported through GITHUB_OUTPUT instead of aborting this
 # script, because the caller still has to snapshot the state.
