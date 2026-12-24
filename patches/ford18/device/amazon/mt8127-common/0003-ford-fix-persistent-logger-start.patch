@@ -29,8 +29,7 @@ skips patches whose subject is already in the tree.
 diff --git a/rootdir/ford-persist-log.sh b/rootdir/ford-persist-log.sh
 --- a/rootdir/ford-persist-log.sh
 +++ b/rootdir/ford-persist-log.sh
-@@ -7,8 +7,16 @@
- DIR=/cache/ford-log
+@@ -8,4 +8,7 @@
 -i=0
 -while ! grep -q ' /cache ' /proc/mounts && [ "$i" -lt 30 ]; do
 -    i=$((i+1)); sleep 1
@@ -42,44 +41,33 @@ diff --git a/rootdir/ford-persist-log.sh b/rootdir/ford-persist-log.sh
 +while ! grep -q ' /cache ' /proc/mounts; do
 +    sleep 1
 +done
- mkdir -p "$DIR" || exit 0
- chmod 0775 "$DIR"
+@@ -13,0 +17,5 @@
 +# Single instance: post-fs-data/boot retrigger this service as fallback.
 +exec 9>"$DIR/.lock"
 +flock -n 9 || exit 0
 +echo "started $(date)" > "$DIR/started.txt"
 +sync
- # Keep the previous boot's logs; rotate only once.
 diff --git a/rootdir/init.mt8127.rc b/rootdir/init.mt8127.rc
 --- a/rootdir/init.mt8127.rc
 +++ b/rootdir/init.mt8127.rc
-@@ -267,13 +267,25 @@
- # Persistent eMMC log for bootloop debugging: /cache/ford-log/ (visible in TWRP,
- # unlike /data/media/0 which is encrypted on this device).
+@@ -268,0 +269,3 @@
 +# Do not mkdir in post-fs: /cache is not mounted yet (late-fs), the ramdisk
 +# directory would be covered by the mount. The script waits for the mount;
 +# post-fs-data/boot retrigger it if the post-fs start was missed/killed.
- on post-fs
+@@ -270,2 +273,7 @@
 -    mkdir /cache/ford-log 0775 root root
-     start ford_persist_log
- 
+-    start ford_persist_log
++    start ford_persist_log
 +on post-fs-data
 +    mkdir /cache/ford-log 0775 root root
 +    write /cache/ford-log/init-marker.txt post-fs-data-reached
 +    start ford_persist_log
-+
 +on boot
 +    start ford_persist_log
-+
- service ford_persist_log /system/bin/sh /vendor/bin/ford-persist-log.sh
-     class core
-     user root
-     group root log cache
+@@ -277,1 +285,3 @@
 -    seclabel u:r:shell:s0
 +    # shell may not write cache_file (that is why no /cache/ford-log ever
 +    # appeared); su is the permissive debug domain on userdebug builds.
 +    seclabel u:r:su:s0
-     disabled
-     oneshot
 -- 
 2.43.0
