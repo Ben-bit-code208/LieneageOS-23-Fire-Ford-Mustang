@@ -46,7 +46,7 @@ save)
     done
     [[ $missing -eq 0 ]] || die "refusing to snapshot an incomplete tree"
     printf '%s\n' "$STATE_DIR"/* >/dev/null 2>&1 || true
-    log "saving state: ${PATHS[*]}"
+    keep=(-name out -o -name .ccache); for p in "${PATHS[@]}"; do keep+=(-o -name "${p%%/*}"); done; log "freeing synced source tree before snapshot, keeping out/ .ccache state_extra (build 74: checkpoint filled the runner disk)"; df -h "$ROOT" || true; sudo find "$ROOT" -mindepth 1 -maxdepth 1 ! \( "${keep[@]}" \) -exec rm -rf {} + || true; df -h "$ROOT" || true; log "saving state: ${PATHS[*]}"
     du -sh "${PATHS[@]/#/$ROOT/}" 2>/dev/null || true
 
     sudo tar -C "$ROOT" -I 'zstd -5 -T0 --long=27' -cf - "${PATHS[@]}" \
