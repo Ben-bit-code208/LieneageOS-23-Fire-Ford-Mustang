@@ -95,8 +95,8 @@ jobs:
           if-no-files-found: warn
           overwrite: true
 
-  # 4 chunks x 260 min of compile time = 17.3 h, which covers a cold
-  # LineageOS 18.1 build on 4 vCPUs. A chunk whose predecessor failed or was
+  # 8 chunks. ford18 compiles only 50 min/chunk, so the old 4-chunk chain
+  # ran out at 99% in build #75. Extra chunks are skipped once built. A chunk
   # skipped is not started; a chunk that already produced the ROM stops the
   # chain. The explicit result check makes that independent of the implicit
   # success() GitHub adds to job conditions.
@@ -140,12 +140,56 @@ jobs:
       chunk: 4
       skip_keenadu_scan: ${{ inputs.skip_keenadu_scan || false }}
 
-  # Without this job, four chunks that each merely ran out of compile budget
+chunk-5:
+    needs: chunk-4
+    if: ${{ !cancelled() && needs.chunk-4.result == 'success' && needs.chunk-4.outputs.built != 'true' }}
+    uses: ./.github/workflows/_chunk.yml
+    secrets: inherit
+    with:
+      device: ${{ inputs.device || 'ford' }}
+      chunk: 5
+      skip_keenadu_scan: ${{ inputs.skip_keenadu_scan || false }}
+
+
+  chunk-6:
+    needs: chunk-5
+    if: ${{ !cancelled() && needs.chunk-5.result == 'success' && needs.chunk-5.outputs.built != 'true' }}
+    uses: ./.github/workflows/_chunk.yml
+    secrets: inherit
+    with:
+      device: ${{ inputs.device || 'ford' }}
+      chunk: 6
+      skip_keenadu_scan: ${{ inputs.skip_keenadu_scan || false }}
+
+
+  chunk-7:
+    needs: chunk-6
+    if: ${{ !cancelled() && needs.chunk-6.result == 'success' && needs.chunk-6.outputs.built != 'true' }}
+    uses: ./.github/workflows/_chunk.yml
+    secrets: inherit
+    with:
+      device: ${{ inputs.device || 'ford' }}
+      chunk: 7
+      skip_keenadu_scan: ${{ inputs.skip_keenadu_scan || false }}
+
+
+  chunk-8:
+    needs: chunk-7
+    if: ${{ !cancelled() && needs.chunk-7.result == 'success' && needs.chunk-7.outputs.built != 'true' }}
+    uses: ./.github/workflows/_chunk.yml
+    secrets: inherit
+    with:
+      device: ${{ inputs.device || 'ford' }}
+      chunk: 8
+      skip_keenadu_scan: ${{ inputs.skip_keenadu_scan || false }}
+
+
+  # Without this job, eight chunks that each merely ran out of compile budget
   # would leave publish/cleanup skipped and the whole run green, even though
   # no ROM exists. Exhausting the chain is a failure and must look like one.
   fail-if-no-rom:
-    needs: chunk-4
-    if: ${{ always() && !cancelled() && needs.chunk-4.result == 'success' && needs.chunk-4.outputs.built != 'true' }}
+    needs: chunk-8
+    if: ${{ always() && !cancelled() && needs.chunk-8.result == 'success' && needs.chunk-8.outputs.built != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -157,10 +201,10 @@ jobs:
           {
             echo "## No ROM produced"
             echo ""
-            echo "All four chunks for \`$DEVICE\` finished without producing a flashable ROM."
+            echo "All eight chunks for \`$DEVICE\` finished without producing a flashable ROM."
             echo "The checkpoint artifacts and the \`logs-$DEVICE-chunk-*\` artifacts of this run are kept for debugging."
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "::error::all four chunks finished without producing a ROM for $DEVICE; see the logs-$DEVICE-chunk-* artifacts"
+          echo "::error::All eight chunks finished without producing a ROM for $DEVICE; see the logs-$DEVICE-chunk-* artifacts"
           exit 1
 
   publish:
@@ -168,8 +212,8 @@ jobs:
     permissions:
       contents: write
       actions: read
-    needs: [chunk-1, chunk-2, chunk-3, chunk-4]
-    if: always() && !cancelled() && (needs.chunk-1.outputs.built == 'true' || needs.chunk-2.outputs.built == 'true' || needs.chunk-3.outputs.built == 'true' || needs.chunk-4.outputs.built == 'true')
+    needs: [chunk-1, chunk-2, chunk-3, chunk-4, chunk-5, chunk-6, chunk-7, chunk-8]
+    if: always() && !cancelled() && (needs.chunk-1.outputs.built == 'true' || needs.chunk-2.outputs.built == 'true' || needs.chunk-3.outputs.built == 'true' || needs.chunk-4.outputs.built == 'true' || needs.chunk-5.outputs.built == 'true' || needs.chunk-6.outputs.built == 'true' || needs.chunk-7.outputs.built == 'true' || needs.chunk-8.outputs.built == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -266,13 +310,13 @@ jobs:
     permissions:
       contents: read
       actions: write
-    needs: [chunk-1, chunk-2, chunk-3, chunk-4, publish]
+    needs: [chunk-1, chunk-2, chunk-3, chunk-4, chunk-5, chunk-6, chunk-7, chunk-8, publish]
     # Keep checkpoints (7d retention) so the next build can resume_run_id
     # only artefact for debugging and expire by themselves after 1 day.
     # Log artifacts are deliberately not deleted here. Cleanup waits for a
     # successful publish so a failed release cannot delete the only recovery
     # state.
-    if: always() && !cancelled() && needs.publish.result == 'keep-checkpoint-for-resume' && (needs.chunk-1.outputs.built == 'true' || needs.chunk-2.outputs.built == 'true' || needs.chunk-3.outputs.built == 'true' || needs.chunk-4.outputs.built == 'true')
+    if: always() && !cancelled() && needs.publish.result == 'keep-checkpoint-for-resume' && (needs.chunk-1.outputs.built == 'true' || needs.chunk-2.outputs.built == 'true' || needs.chunk-3.outputs.built == 'true' || needs.chunk-4.outputs.built == 'true' || needs.chunk-5.outputs.built == 'true' || needs.chunk-6.outputs.built == 'true' || needs.chunk-7.outputs.built == 'true' || needs.chunk-8.outputs.built == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
