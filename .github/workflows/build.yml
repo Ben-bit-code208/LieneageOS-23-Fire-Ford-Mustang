@@ -140,7 +140,7 @@ jobs:
       chunk: 4
       skip_keenadu_scan: ${{ inputs.skip_keenadu_scan || false }}
 
-chunk-5:
+  chunk-5:
     needs: chunk-4
     if: ${{ !cancelled() && needs.chunk-4.result == 'success' && needs.chunk-4.outputs.built != 'true' }}
     uses: ./.github/workflows/_chunk.yml
@@ -149,7 +149,6 @@ chunk-5:
       device: ${{ inputs.device || 'ford' }}
       chunk: 5
       skip_keenadu_scan: ${{ inputs.skip_keenadu_scan || false }}
-
 
   chunk-6:
     needs: chunk-5
@@ -161,7 +160,6 @@ chunk-5:
       chunk: 6
       skip_keenadu_scan: ${{ inputs.skip_keenadu_scan || false }}
 
-
   chunk-7:
     needs: chunk-6
     if: ${{ !cancelled() && needs.chunk-6.result == 'success' && needs.chunk-6.outputs.built != 'true' }}
@@ -172,7 +170,6 @@ chunk-5:
       chunk: 7
       skip_keenadu_scan: ${{ inputs.skip_keenadu_scan || false }}
 
-
   chunk-8:
     needs: chunk-7
     if: ${{ !cancelled() && needs.chunk-7.result == 'success' && needs.chunk-7.outputs.built != 'true' }}
@@ -182,7 +179,6 @@ chunk-5:
       device: ${{ inputs.device || 'ford' }}
       chunk: 8
       skip_keenadu_scan: ${{ inputs.skip_keenadu_scan || false }}
-
 
   # Without this job, eight chunks that each merely ran out of compile budget
   # would leave publish/cleanup skipped and the whole run green, even though
