@@ -88,8 +88,8 @@ diff --git a/rootdir/init.mt8127.rc b/rootdir/init.mt8127.rc
 --- a/rootdir/init.mt8127.rc
 +++ b/rootdir/init.mt8127.rc
 @@ -67,2 +67,9 @@
--    write /proc/sys/kernel/dmesg_restrict 1
 -    write /proc/sys/kernel/kptr_restrict 2
+-    write /proc/sys/kernel/dmesg_restrict 1
 +    write /proc/sys/kernel/dmesg_restrict 0
 +    write /proc/sys/kernel/kptr_restrict 0
 +    write /proc/sys/kernel/panic 0
