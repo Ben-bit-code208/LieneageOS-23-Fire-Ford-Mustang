@@ -1,0 +1,36 @@
+From: Ben-bit-code208 <Ben-bit-code208@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 13:45:00 +01
+Subject: [PATCH] ford: fail-stop display console, panic=0, watchdog off
+
+Debug build only (ford18): printk to the display and stop instead of
+rebooting. CONFIG_VT was unset, so console=tty0 never existed; enable
+VT + framebuffer console (FB and FONT_8x16 are already y). tty0 is
+listed last so /dev/console is the display; ttyMT3 (UART) and ttyGS0
+stay printk consoles. panic=0 + panic_on_oops=1 stops on a fatal
+error without rebooting, loglevel=8/ignore_loglevel prints everything,
+consoleblank=0 keeps the error on screen, SysRq stays available.
+
+CONFIG_MTK_WD_KICKER=n: mtk_wdt_probe() then takes its else branch
+and disables the MTK watchdog (g_wdt_enable=0), so no HW reset can
+wipe the error off the display while it is being read.
+---
+ arch/arm/configs/ford_defconfig | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/arch/arm/configs/ford_defconfig b/arch/arm/configs/ford_defconfig
+--- a/arch/arm/configs/ford_defconfig
++++ b/arch/arm/configs/ford_defconfig
+@@ -435,1 +435,1 @@
+-CONFIG_CMDLINE="console=tty0 console=ttyGS0 console=ttyMT3,921600n1 root=/dev/ram vmalloc=496M slub_max_order=0 slub_debug=O coherent_pool=3240K ramoops.mem_address=0x84000000 ramoops.mem_size=0x100000 ramoops.record_size=0x20000 ramoops.console_size=0x80000 ramoops.ftrace_size=0x20000 ramoops.pmsg_size=0x20000"
++CONFIG_CMDLINE="console=ttyMT3,921600n1 console=ttyGS0 console=tty0 root=/dev/ram vmalloc=496M slub_max_order=0 slub_debug=O coherent_pool=3240K panic=0 panic_on_oops=1 loglevel=8 ignore_loglevel printk.time=1 consoleblank=0 sysrq_always_enabled=1 ramoops.mem_address=0x84000000 ramoops.mem_size=0x100000 ramoops.record_size=0x20000 ramoops.console_size=0x80000 ramoops.ftrace_size=0x20000 ramoops.pmsg_size=0x20000"
+@@ -1867,1 +1867,4 @@
+-# CONFIG_VT is not set
++CONFIG_VT=y
++CONFIG_VT_CONSOLE=y
++CONFIG_FRAMEBUFFER_CONSOLE=y
++CONFIG_FRAMEBUFFER_CONSOLE_DETECT_PRIMARY=y
+@@ -3312,1 +3315,1 @@
+-CONFIG_MTK_WD_KICKER=y
++# CONFIG_MTK_WD_KICKER is not set
+-- 
+2.43.0
