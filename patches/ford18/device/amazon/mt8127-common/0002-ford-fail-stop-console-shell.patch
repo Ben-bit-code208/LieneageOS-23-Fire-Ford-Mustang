@@ -15,8 +15,8 @@ service is no longer stopped, bootlogcat is stopped.
 ---
  mt8127-common.mk          |  1 +
  rootdir/ford-fail-stop.sh | 55 +++++++++++++++++++++++++++++++++++++
- rootdir/init.mt8127.rc    | 63 ++++++++++++++++++++++++++++++++++++++-
- 3 files changed, 116 insertions(+), 3 deletions(-)
+ rootdir/init.mt8127.rc    | 66 ++++++++++++++++++++++++++++++++++++++----
+ 3 files changed, 118 insertions(+), 4 deletions(-)
  create mode 100755 rootdir/ford-fail-stop.sh
 
 diff --git a/mt8127-common.mk b/mt8127-common.mk
@@ -104,7 +104,7 @@ diff --git a/rootdir/init.mt8127.rc b/rootdir/init.mt8127.rc
 -    stop console
 +    write /proc/mtprintk 1
 +    # ford18 debug: printk stays on, console service stays for fail-stop shell
-@@ -761,0 +769,52 @@
+@@ -761,0 +769,51 @@
 +
 +# ford18 debug fail-stop: no cache logger, stop + display + shell instead.
 +on post-fs-data
