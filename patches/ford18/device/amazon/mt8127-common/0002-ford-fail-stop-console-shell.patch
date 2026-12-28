@@ -1,0 +1,160 @@
+From: Ben-bit-code208 <Ben-bit-code208@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 13:50:00 +01
+Subject: [PATCH] ford: fail-stop shell on tty0/USB-ACM instead of cache logger
+
+Replaces the persistent /cache logger: no log service, no cache files.
+On a critical service restarting (zygote, surfaceflinger,
+servicemanager, hwservicemanager, vold, netd), on manual
+setprop ford.failstop.trigger=1, or if boot is not completed after
+600 s, init stops zygote/surfaceflinger/bootanim, prints the reason
+plus dmesg/logcat tail big on /dev/tty0 (and ttyMT3/ttyGS0/kmsg),
+switches the legacy USB gadget to acm,adb and opens root shells on
+tty0 and /dev/ttyGS0 (USB ACM). Nothing reboots: panic=0 is re-asserted
+here and in the kernel cmdline, mtprintk stays on, the console
+service is no longer stopped, bootlogcat is stopped.
+---
+ mt8127-common.mk          |  1 +
+ rootdir/ford-fail-stop.sh | 55 +++++++++++++++++++++++++++++++++++++
+ rootdir/init.mt8127.rc    | 63 ++++++++++++++++++++++++++++++++++++++-
+ 3 files changed, 116 insertions(+), 3 deletions(-)
+ create mode 100755 rootdir/ford-fail-stop.sh
+
+diff --git a/mt8127-common.mk b/mt8127-common.mk
+--- a/mt8127-common.mk
++++ b/mt8127-common.mk
+@@ -42,0 +43,1 @@
++    $(LOCAL_PATH)/rootdir/ford-fail-stop.sh:$(TARGET_COPY_OUT_VENDOR)/bin/ford-fail-stop.sh \
+diff --git a/rootdir/ford-fail-stop.sh b/rootdir/ford-fail-stop.sh
+new file mode 100755
+--- /dev/null
++++ b/rootdir/ford-fail-stop.sh
+@@ -0,0 +1,55 @@
++#!/system/bin/sh
++# ford18 debug fail-stop: stop, print on display, open shell. No cache logger.
++# Args: shell-tty0 | shell-ttyGS0 | watch | (none = fail-stop now)
++case "$1" in
++shell-tty0|shell-ttyGS0)
++  dev="/dev/${1#shell-}"
++  while [ ! -e "$dev" ]; do sleep 2; done
++  exec < "$dev" > "$dev" 2>&1
++  export TERM=linux
++  echo "ford18 fail-stop shell on $dev - no reboot, watchdog off"
++  exec /system/bin/sh -i
++  ;;
++watch)
++  sleep 600
++  [ "$(getprop sys.boot_completed)" = "1" ] && exit 0
++  setprop ford.failstop.reason boot-timeout-600s
++  ;;
++esac
++[ "$(getprop ford.failstop.active)" = "1" ] && exit 0
++setprop ford.failstop.active 1
++reason="$(getprop ford.failstop.reason)"
++[ -z "$reason" ] && reason=unknown
++echo 0 > /proc/sys/kernel/panic
++echo 1 > /proc/sys/kernel/panic_on_oops
++echo 1 > /proc/sys/kernel/sysrq
++echo "8 8 8 8" > /proc/sys/kernel/printk
++echo 1 > /proc/mtprintk
++echo disable > /proc/wdk 2>/dev/null
++stop bootanim
++stop surfaceflinger
++stop zygote
++if [ -d /sys/class/android_usb/android0 ]; then
++  echo 0 > /sys/class/android_usb/android0/enable
++  echo acm,adb > /sys/class/android_usb/android0/functions
++  echo 1 > /sys/class/android_usb/android0/enable
++fi
++for v in /sys/class/vtconsole/vtcon*/bind; do echo 1 > "$v" 2>/dev/null; done
++for dev in /dev/tty0 /dev/console /dev/ttyMT3 /dev/ttyGS0 /dev/kmsg; do
++  [ -w "$dev" ] || continue
++  {
++    printf '\033[2J\033[H'
++    echo "=================================================="
++    echo " FORD18 FAIL-STOP: $reason"
++    echo " Boot gestoppt. Kein Reboot, Watchdog aus."
++    echo " Shell: tty0 (Display) + USB-ACM /dev/ttyGS0"
++    echo "=================================================="
++    dmesg | tail -n 80
++    echo "--- logcat (letzte 80 Zeilen) ---"
++    logcat -d -t 80 2>/dev/null
++    echo "--- Shell startet auf tty0 und ttyGS0 ---"
++  } > "$dev" 2>/dev/null
++done
++setprop ctl.start ford_shell_tty0
++setprop ctl.start ford_shell_usb
++exit 0
+diff --git a/rootdir/init.mt8127.rc b/rootdir/init.mt8127.rc
+--- a/rootdir/init.mt8127.rc
++++ b/rootdir/init.mt8127.rc
+@@ -67,2 +67,9 @@
+-    write /proc/sys/kernel/dmesg_restrict 1
+-    write /proc/sys/kernel/kptr_restrict 2
++    write /proc/sys/kernel/dmesg_restrict 0
++    write /proc/sys/kernel/kptr_restrict 0
++    write /proc/sys/kernel/panic 0
++    write /proc/sys/kernel/panic_on_oops 1
++    write /proc/sys/kernel/printk "8 8 8 8"
++    write /proc/sys/kernel/sysrq 1
++    write /proc/sys/kernel/hung_task_panic 0
++    write /proc/sys/vm/panic_on_oom 0
++    write /proc/mtprintk 1
+@@ -571,2 +578,2 @@
+-    write /proc/mtprintk 0
+-    stop console
++    write /proc/mtprintk 1
++    # ford18 debug: printk stays on, console service stays for fail-stop shell
+@@ -761,0 +769,52 @@
++
++# ford18 debug fail-stop: no cache logger, stop + display + shell instead.
++on post-fs-data
++    stop bootlogcat
++    start ford_failstop_watch
++    start ford_shell_usb
++on property:ford.failstop.trigger=1
++    setprop ford.failstop.reason manual
++    start ford_failstop
++on property:init.svc.zygote=restarting
++    setprop ford.failstop.reason zygote-restarting
++    start ford_failstop
++on property:init.svc.surfaceflinger=restarting
++    setprop ford.failstop.reason surfaceflinger-restarting
++    start ford_failstop
++on property:init.svc.servicemanager=restarting
++    setprop ford.failstop.reason servicemanager-restarting
++    start ford_failstop
++on property:init.svc.hwservicemanager=restarting
++    setprop ford.failstop.reason hwservicemanager-restarting
++    start ford_failstop
++on property:init.svc.vold=restarting
++    setprop ford.failstop.reason vold-restarting
++    start ford_failstop
++on property:init.svc.netd=restarting
++    setprop ford.failstop.reason netd-restarting
++    start ford_failstop
++service ford_failstop /vendor/bin/ford-fail-stop.sh
++    class late_start
++    user root
++    group root shell log
++    seclabel u:r:shell:s0
++    disabled
++    oneshot
++service ford_failstop_watch /vendor/bin/ford-fail-stop.sh watch
++    class late_start
++    user root
++    group root shell log
++    seclabel u:r:shell:s0
++    disabled
++    oneshot
++service ford_shell_tty0 /vendor/bin/ford-fail-stop.sh shell-tty0
++    user root
++    group root shell log
++    seclabel u:r:shell:s0
++    disabled
++service ford_shell_usb /vendor/bin/ford-fail-stop.sh shell-ttyGS0
++    user root
++    group root shell log
++    seclabel u:r:shell:s0
++    disabled
+-- 
+2.43.0
