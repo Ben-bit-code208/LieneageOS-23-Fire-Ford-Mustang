@@ -14,7 +14,7 @@ here and in the kernel cmdline, mtprintk stays on, the console
 service is no longer stopped, bootlogcat is stopped.
 ---
  mt8127-common.mk          |  1 +
- rootdir/ford-fail-stop.sh | 55 +++++++++++++++++++++++++++++++++++++
+ rootdir/ford-fail-stop.sh | 58 +++++++++++++++++++++++++++++++++++++
  rootdir/init.mt8127.rc    | 66 ++++++++++++++++++++++++++++++++++++++----
  3 files changed, 118 insertions(+), 4 deletions(-)
  create mode 100755 rootdir/ford-fail-stop.sh
@@ -28,7 +28,7 @@ diff --git a/rootdir/ford-fail-stop.sh b/rootdir/ford-fail-stop.sh
 new file mode 100755
 --- /dev/null
 +++ b/rootdir/ford-fail-stop.sh
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,58 @@
 +#!/system/bin/sh
 +# ford18 debug fail-stop: stop, print on display, open shell. No cache logger.
 +# Args: shell-tty0 | shell-ttyGS0 | watch | (none = fail-stop now)
@@ -65,7 +65,10 @@ new file mode 100755
 +  echo acm,adb > /sys/class/android_usb/android0/functions
 +  echo 1 > /sys/class/android_usb/android0/enable
 +fi
-+for v in /sys/class/vtconsole/vtcon*/bind; do echo 1 > "$v" 2>/dev/null; done
++# fbcon=defer: bind only the frame buffer vtcon, after USB ACM/ADB is up
++for v in /sys/class/vtconsole/vtcon*; do
++  case "$(cat $v/name 2>/dev/null)" in *frame*) echo 1 > $v/bind 2>/dev/null;; esac
++done
 +for dev in /dev/tty0 /dev/console /dev/ttyMT3 /dev/ttyGS0 /dev/kmsg; do
 +  [ -w "$dev" ] || continue
 +  {

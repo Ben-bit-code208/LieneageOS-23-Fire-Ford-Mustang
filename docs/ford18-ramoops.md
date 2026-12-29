@@ -19,7 +19,7 @@ in /cache schreiben.
     VT war aus, console=tty0 existierte also gar nicht. FB und
     FONT_8x16 waren schon y.
   - CONFIG_CMDLINE: console=ttyMT3,921600n1 console=ttyGS0
-    console=tty0 (tty0 zuletzt, /dev/console ist das Display),
+    fbcon=defer statt console=tty0 (Build 82: fbcon-Takeover von mtkfb haengt bei ~5.35s, DDP mutex3_mod; kein USB/Userspace). 0003 registriert fbcon nur, Bind erst im Fail-Stop nach USB ACM/ADB, dann /dev/tty0. 3.10 hat kein DEFERRED_TAKEOVER.
     panic=0 panic_on_oops=1 (stoppen statt rebooten),
     loglevel=8 ignore_loglevel printk.time=1 (printk alles),
     consoleblank=0 (Fehler bleibt sichtbar),
