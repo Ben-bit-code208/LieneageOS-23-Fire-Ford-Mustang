@@ -34,10 +34,8 @@ diff --git a/drivers/video/console/fbcon.c b/drivers/video/console/fbcon.c
  static int initial_rotation;
  static int fbcon_has_sysfs;
  
-
 +static int fbcon_deferred_takeover;
 +static int fbcon_deferred_pending;
- 
  static const struct consw fb_con;
 @@ -495,8 +497,11 @@ static int __init fb_console_setup(char *this_opt)
  		if (!strncmp(options, "rotate:", 7)) {
