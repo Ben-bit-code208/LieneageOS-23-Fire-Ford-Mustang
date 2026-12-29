@@ -49,37 +49,23 @@ diff --git a/drivers/video/console/fbcon.c b/drivers/video/console/fbcon.c
 +			fbcon_deferred_takeover = 1;
 +		}
  	}
-@@ -920,6 +925,8 @@ static const char *fbcon_startup(void)
- 	if (!num_registered_fb || info_idx == -1)
- 		return display_desc;
-+	if (fbcon_deferred_pending)
-+		return display_desc;
- 	/* Instead of blindly using registered_fb[0], we use info_idx, set by
- 	 * fb_console_init();
- 	 */
- 	info = registered_fb[info_idx];
-@@ -1010,6 +1017,7 @@ static void fbcon_init(struct vc_data *vc, int init)
- 	if (info_idx == -1 || info == NULL)
- 		return;
-+	fbcon_deferred_pending = 0;
- 	cap = info->flags;
- 	if (vc != svc || logo_shown == FBCON_LOGO_DONTSHOW ||
- 	    (info->fix.type == FB_TYPE_TEXT))
- 		logo = 0;
-@@ -856,7 +864,11 @@ static int set_con2fb_map(int unit, int newidx, int user)
+@@ -856,2 +861,6 @@ static int set_con2fb_map(int unit, int newidx, int user)
  	if (oldidx == newidx)
  		return 0;
-   
 +	if (fbcon_deferred_pending) {
 +		con2fb_map[unit] = newidx;
 +		return 0;
 +	}
- 	if (!info)
- 		return -EINVAL;
-   
- 	if (!search_for_mapped_con() || !con_is_bound(&fb_con)) {
-@@ -3400,3 +3412,13 @@ static int fbcon_fb_registered(struct fb_info *info)
- 		if (info_idx != -1)
+@@ -963,2 +972,4 @@ static const char *fbcon_startup(void)
+ 	if (!num_registered_fb || info_idx == -1)
+ 		return display_desc;
++	if (fbcon_deferred_pending)
++		return display_desc;
+@@ -1061,2 +1072,3 @@ static void fbcon_init(struct vc_data *vc, int init)
+ 	if (info_idx == -1 || info == NULL)
+ 		return;
++	fbcon_deferred_pending = 0;
+@@ -3400,1 +3412,11 @@ static int fbcon_fb_registered(struct fb_info *info)
 -			ret = do_fbcon_takeover(1);
 +			if (fbcon_deferred_takeover) {
 +				int i;
@@ -92,9 +78,7 @@ diff --git a/drivers/video/console/fbcon.c b/drivers/video/console/fbcon.c
 +				printk(KERN_INFO "fbcon: deferred takeover\n");
 +			} else
 +				ret = do_fbcon_takeover(1);
- 	} else {
-@@ -3600,4 +3622,14 @@ static void fbcon_start(void)
- 		console_unlock();
+@@ -3600,1 +3622,11 @@ static void fbcon_start(void)
 -		fbcon_takeover(0);
 +		if (fbcon_deferred_takeover && info_idx != -1) {
 +			int i;
@@ -107,8 +91,6 @@ diff --git a/drivers/video/console/fbcon.c b/drivers/video/console/fbcon.c
 +			printk(KERN_INFO "fbcon: deferred takeover\n");
 +		} else
 +			fbcon_takeover(0);
- 	}
- }
 diff --git a/include/linux/console.h b/include/linux/console.h
 --- a/include/linux/console.h
 +++ b/include/linux/console.h
