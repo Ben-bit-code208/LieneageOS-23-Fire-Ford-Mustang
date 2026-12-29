@@ -30,7 +30,7 @@ fbcon_fb_registered) like do_take_over_console.
 diff --git a/drivers/tty/vt/vt.c b/drivers/tty/vt/vt.c
 --- a/drivers/tty/vt/vt.c
 +++ b/drivers/tty/vt/vt.c
-@@ -3096,6 +3096,6 @@ int con_is_bound(const struct consw *csw)
+@@ -3096,7 +3096,7 @@ int con_is_bound(const struct consw *csw)
  	return 0;
  }
  
@@ -42,7 +42,7 @@ diff --git a/drivers/tty/vt/vt.c b/drivers/tty/vt/vt.c
 diff --git a/drivers/video/console/fbcon.c b/drivers/video/console/fbcon.c
 --- a/drivers/video/console/fbcon.c
 +++ b/drivers/video/console/fbcon.c
-@@ -540,4 +540,6 @@ static int fbcon_is_in_use(int idx);
+@@ -540,5 +540,7 @@ static int fbcon_is_in_use(int idx);
  static int fbcon_is_default(int idx);
  static int fbcon_is_in_use(int idx);
 +static int fbcon_deferred_takeover;
@@ -57,20 +57,20 @@ diff --git a/drivers/video/console/fbcon.c b/drivers/video/console/fbcon.c
 +		fbcon_deferred_takeover = 1;
  	}
  	options = strtok(NULL, ",");
-@@ -900,3 +904,5 @@ static const char *fbcon_startup(void)
+@@ -900,4 +904,6 @@ static const char *fbcon_startup(void)
  	if (info_idx == -1)
  		return NULL;
 +	if (fbcon_deferred_pending)
 +		return "frame buffer device";
  
  	info = registered_fb[info_idx];
-@@ -1000,3 +1006,4 @@ static void fbcon_init(struct vc_data *vc, int init)
+@@ -1000,4 +1006,5 @@ static void fbcon_init(struct vc_data *vc, int init)
  	if (fbcon_is_in_use(info_idx))
  		return;
 +	fbcon_deferred_pending = 0;
  
  	ops = info->fbcon_par;
-@@ -3500,3 +3507,13 @@ static int fbcon_fb_registered(struct fb_info *info)
+@@ -3500,3 +3507,14 @@ static int fbcon_fb_registered(struct fb_info *info)
  	if (info_idx != -1) {
 -		ret = do_fbcon_takeover(1);
 +		if (fbcon_deferred_takeover) {
@@ -86,7 +86,7 @@ diff --git a/drivers/video/console/fbcon.c b/drivers/video/console/fbcon.c
 +		} else
 +			ret = do_fbcon_takeover(1);
  	} else {
-@@ -3600,4 +3618,14 @@ static void fbcon_start(void)
+@@ -3600,5 +3618,16 @@ static void fbcon_start(void)
  	if (num_registered_fb)
 -		fbcon_takeover(0);
 +		if (fbcon_deferred_takeover && info_idx != -1) {
