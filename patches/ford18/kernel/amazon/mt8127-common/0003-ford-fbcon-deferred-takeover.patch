@@ -1,0 +1,118 @@
+From: Ben-bit-code208 <Ben-bit-code208@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 15:15:00 +01
+Subject: [PATCH] ford18: fbcon=defer - no framebuffer console takeover at boot
+
+Build 82 device test: kernel hangs at ~5.35s right after fbcon takes
+over the MTK mtkfb/DSP ovl_engine (DDP error mutex3_mod invalid try
+to recover / recover failed), then only battery/charging, no
+USB/ADB/ttyACM and no userspace. Kernel 3.10 has no
+CONFIG_FRAMEBUFFER_CONSOLE_DEFERRED_TAKEOVER, and dropping
+console=tty0 alone is not enough: fbcon still binds every VT as soon
+as mtkfb registers (fbcon_fb_registered -> do_fbcon_takeover) or at
+fb_console_init (fbcon_start -> fbcon_takeover).
+
+Add fbcon=defer: fbcon only registers its consw (so
+/sys/class/vtconsole/vtcon*/bind exists) and records con2fb_map,
+but does not bind, does not fb_open and does not draw. VT stays on
+dummycon, printk stays on ttyMT3/ttyGS0, boot continues to
+userspace and USB ACM/ADB. The fail-stop script binds the frame
+buffer vtcon only after USB is up, which runs fbcon_init and shows
+the fail-stop text/shell on /dev/tty0.
+
+Export do_register_con_driver (console_lock already held in
+fbcon_fb_registered) like do_take_over_console.
+---
+ drivers/tty/vt/vt.c          |  2 +-
+ drivers/video/console/fbcon.c | 41 ++++++++++++++++++++++++++++++++--
+ include/linux/console.h      |  1 +
+ 3 files changed
+
+diff --git a/drivers/tty/vt/vt.c b/drivers/tty/vt/vt.c
+--- a/drivers/tty/vt/vt.c
++++ b/drivers/tty/vt/vt.c
+@@ -3096,6 +3096,6 @@ int con_is_bound(const struct consw *csw)
+ 	return 0;
+ }
+ 
+-static int do_register_con_driver(const struct consw *csw, int first, int last)
++int do_register_con_driver(const struct consw *csw, int first, int last)
+ {
+ 	const char *desc = NULL;
+ 	int i;
+diff --git a/drivers/video/console/fbcon.c b/drivers/video/console/fbcon.c
+--- a/drivers/video/console/fbcon.c
++++ b/drivers/video/console/fbcon.c
+@@ -540,4 +540,6 @@ static int fbcon_is_in_use(int idx);
+ static int fbcon_is_default(int idx);
+ static int fbcon_is_in_use(int idx);
++static int fbcon_deferred_takeover;
++static int fbcon_deferred_pending;
+ 
+ #ifdef CONFIG_FBCON_LOGO
+ static int logo_shown = FBCON_LOGO_CANSHOW;
+@@ -600,4 +602,6 @@ static int __init fb_console_setup(char *this_opt)
+ 	} else if (!strncmp(options, "rotate:", 7)) {
+ 		rotate = simple_strtoul(options+7, NULL, 0);
++	} else if (!strcmp(options, "defer")) {
++		fbcon_deferred_takeover = 1;
+ 	}
+ 	options = strtok(NULL, ",");
+@@ -900,3 +904,5 @@ static const char *fbcon_startup(void)
+ 	if (info_idx == -1)
+ 		return NULL;
++	if (fbcon_deferred_pending)
++		return "frame buffer device";
+ 
+ 	info = registered_fb[info_idx];
+@@ -1000,3 +1006,4 @@ static void fbcon_init(struct vc_data *vc, int init)
+ 	if (fbcon_is_in_use(info_idx))
+ 		return;
++	fbcon_deferred_pending = 0;
+ 
+ 	ops = info->fbcon_par;
+@@ -3500,3 +3507,13 @@ static int fbcon_fb_registered(struct fb_info *info)
+ 	if (info_idx != -1) {
+-		ret = do_fbcon_takeover(1);
++		if (fbcon_deferred_takeover) {
++			int i;
++
++			fbcon_deferred_pending = 1;
++			for (i = first_fb_vc; i <= last_fb_vc; i++)
++				con2fb_map[i] = info_idx;
++			ret = do_register_con_driver(&fb_con, first_fb_vc,
++						     last_fb_vc);
++			printk(KERN_INFO "fbcon: deferred takeover, "
++			       "bind vtcon to enable display console\n");
++		} else
++			ret = do_fbcon_takeover(1);
+ 	} else {
+@@ -3600,4 +3618,14 @@ static void fbcon_start(void)
+ 	if (num_registered_fb)
+-		fbcon_takeover(0);
++		if (fbcon_deferred_takeover && info_idx != -1) {
++			int i;
++
++			fbcon_deferred_pending = 1;
++			for (i = first_fb_vc; i <= last_fb_vc; i++)
++				con2fb_map[i] = info_idx;
++			register_con_driver(&fb_con, first_fb_vc,
++					    last_fb_vc);
++			printk(KERN_INFO "fbcon: deferred takeover, "
++			       "bind vtcon to enable display console\n");
++		} else
++			fbcon_takeover(0);
+ }
+ 
+ static void fbcon_exit(void)
+diff --git a/include/linux/console.h b/include/linux/console.h
+--- a/include/linux/console.h
++++ b/include/linux/console.h
+@@ -77,5 +77,6 @@ int con_is_bound(const struct consw *csw);
+ int con_is_bound(const struct consw *csw);
+ int register_con_driver(const struct consw *csw, int first, int last);
++int do_register_con_driver(const struct consw *csw, int first, int last);
+ int unregister_con_driver(const struct consw *csw);
+ int do_unregister_con_driver(const struct consw *csw);
+ int take_over_console(const struct consw *sw, int first, int last, int deflt);
+-- 
+2.43.0
